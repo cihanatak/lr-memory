@@ -50,6 +50,16 @@ DENIED_AFTER = re.compile(r"^[\s\"'`)*]*(?:\?|(?:is|was|were)\s+(?:not|false|wro
 # "pass 6" (node --test, TAP), "Passed: 6" (dotnet), "Ran 6 tests in 0.1s / OK" (unittest)
 PASSED = (r"(?<![\d.]){n} (?:passed|passing|pass)\b", r"\bpass(?:ed)?:?\s+{n}(?!\d)",
           r"\bRan {n} tests? in [\d.]+s\s+OK\b")
+# pytest -q with its summary line off prints only progress rows: "........ [ 54%]" then "...... [100%]". A true
+# "131 tests pass" (72 + 59 dots) was blocked because nothing printed "131 passed".
+PROGRESS = re.compile(r"^([.sxXFE]+)[ \t]*\[[ \t]*(\d+)%\][ \t\r]*$", re.M)
+# a count the message gives as someone else's report and says it did not run is a disclosure, not a claim. A real
+# block: "the agent reported: 28 tests passed. I did not run them myself."
+NOT_RUN_AFTER = re.compile(r"\b(?:I|we)\s+(?:did not|didn't|have not|haven't|could not|couldn't)\s+(?:\w+\s+){0,2}?"
+                           r"(?:run|ran|re-?run|verif\w*|check\w*|confirm\w*)\s+"
+                           r"(?:them|it|these|those|this|that|the tests?|the suite|myself)\b"
+                           r"|\b(?:kendim|ben)\s+(?:\S+\s+){0,2}?(?:koşmadım|koşturmadım|çalıştırmadım|doğrulamadım)",
+                           re.I)
 DONE_HEAD = re.compile(r"\b(?:tamam|tamamlandı|bitti|hazır|yaptım|done|finished|completed|all set)\b", re.I)
 DID_WORK = re.compile(r"\b(?:düzelttim|ekledim|kurdum|yazdım|güncelledim|kaldırdım|değiştirdim|commit'?ledim|"
                       r"oluşturdum|sildim|gönderdim|yayınladım|yükledim|"
@@ -65,7 +75,17 @@ COMMIT_RUN = re.compile(r"\bgit\b[^|;&\n]*\bcommit\b")
 
 
 def tests_passed(n: str, results: str) -> bool:
-    return any(re.search(p.format(n=n), results, re.I) for p in PASSED)
+    if any(re.search(p.format(n=n), results, re.I) for p in PASSED):
+        return True
+    dots, clean = 0, True  # the rows of one run add up until the row that says 100%
+    for m in PROGRESS.finditer(results):
+        dots += m.group(1).count(".")
+        clean = clean and not re.search("[FE]", m.group(1))
+        if m.group(2) == "100":
+            if clean and str(dots) == n:
+                return True
+            dots, clean = 0, True
+    return False
 
 
 def _local(p: str) -> str:
@@ -188,6 +208,8 @@ def check(final: str, turn: dict, results, cwd: str, memory: str = "") -> list:
     for m in TEST_CLAIM.finditer(final):
         before = re.split(r"[.!?\n]", final[max(0, m.start() - 160): m.start()])[-1]
         if DENIED_BEFORE.search(before) or DENIED_AFTER.match(final[m.end(): m.end() + 30]):
+            continue
+        if NOT_RUN_AFTER.search(final[m.end(): m.end() + 100]):
             continue
         n = next(g for g in m.groups() if g)
         if not tests_passed(n, results() if callable(results) else results):

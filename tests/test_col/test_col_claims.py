@@ -51,6 +51,20 @@ def test_the_test_count_is_read_the_way_each_runner_prints_it(tmp_path):
     assert claims.check("5 testin 3'ü geçti.", turn(BASH), "3 passed, 2 failed", str(tmp_path)) == []
 
 
+def test_a_quiet_pytest_run_is_counted_by_its_dots_and_a_disclosed_count_is_no_claim(tmp_path):
+    """Two real blocks were wrong. pytest printed only progress rows (72 + 59 dots, summary line off) for a true
+    "131 tests pass"; and "the agent reported 28 tests passed, I did not run them myself" is a disclosure."""
+    quiet = "rc=0\n" + "." * 72 + " [ 54%]\r\n" + "." * 59 + "              [100%]\r\n==== warnings summary ===="
+    assert claims.check("131 tests passed.", turn(BASH), quiet, str(tmp_path)) == []
+    assert claims.check("130 tests passed.", turn(BASH), quiet, str(tmp_path))
+    failed = "." * 72 + " [ 54%]\n" + "." * 58 + "F [100%]\n"
+    assert claims.check("130 tests passed.", turn(BASH), failed, str(tmp_path))
+    told = "The agent reported: 28 tests passed. I did not run them myself."
+    assert claims.check(told, turn(BASH), "", str(tmp_path)) == []
+    assert claims.check("Ajanın bildirdiği: 28 test geçti. Kendim koşmadım.", turn(BASH), "", str(tmp_path)) == []
+    assert claims.check("28 tests passed. I did not run the linter.", turn(BASH), "", str(tmp_path))
+
+
 def test_a_count_that_is_withdrawn_denied_or_asked_is_no_claim(tmp_path):
     """The first two are what a real session answered to a block; both were blocked again before this rule."""
     for answer in ("I'm taking that claim back. I ran no tools and no tests in this session, so I have no evidence "
