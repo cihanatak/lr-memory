@@ -37,6 +37,7 @@ MARK = re.compile(rf"^[\W_]*(?P<w1>{_WORD})\**\s*(?:\[(?P<k1>[^\]\n]{{1,24}})\])
                   rf"|(?<=\s)(?P<w2>{_WORD})\s*\[(?P<k2>[^\]\n]{{1,24}})\]\s*:", re.I | re.M)
 IN_DESC = re.compile(r"(?:öngörü|beklenti|prediction|expected|expectation)\s*(?:\[([^\]]{1,24})\])?\s*:\s*(.+)",
                      re.I)
+REMIND_DAYS = 2  # an open prediction older than this is not brought back any more
 CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")  # "22:00"; "22.00" would swallow decimals like 1.25
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
 # a version or a list ("col 0.1.0", "v2.1.308", "steps 1,2,3") is no quantity, and float() cannot read it; a
@@ -340,12 +341,16 @@ def gate(session: str, cwd: str, tool: str, inp: dict, lang: str = "en"):
 
 def reminder(session: str, state: dict, lang: str = "en") -> str:
     """This session's open predictions whose time has come (their due time passed, or 12 hours went by without one),
-    each brought back once."""
+    each brought back once. Only those of the last REMIND_DAYS, newest first: in the setup COL comes from, most open
+    predictions of a week were older than two days, and the reminder walked through the dead ones while fresh ones
+    waited."""
     now = datetime.now(timezone.utc)
-    cutoff, week, told = common.iso(now - timedelta(hours=12)), common.iso(now - timedelta(days=7)), set(
+    cutoff, fresh, told = common.iso(now - timedelta(hours=12)), common.iso(now - timedelta(days=REMIND_DAYS)), set(
         state.get("reminded", []))
-    late = [p for p in open_predictions(session) if p.get("key") not in told and p.get("at", "") >= week
-            and ((p.get("due") or "9") <= common.iso(now) or (not p.get("due") and p.get("at", "") <= cutoff))][:3]
+    late = [p for p in open_predictions(session) if p.get("key") not in told
+            and (p.get("due") or p.get("at", "")) >= fresh
+            and ((p.get("due") or "9") <= common.iso(now) or (not p.get("due") and p.get("at", "") <= cutoff))]
+    late = sorted(late, key=lambda p: p.get("due") or p.get("at", ""), reverse=True)[:3]
     if not late:
         return ""
     state["reminded"] = sorted(told | {p["key"] for p in late})

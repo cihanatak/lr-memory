@@ -23,7 +23,7 @@ COL brings the outside signal. It checks what can be checked against what ran an
    - a background job;
    - a step that cannot be taken back, such as `git push`, a publish, a deploy or a Kaggle submission.
 
-   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude writes `Result [key]: <observed>`. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt. A new session in a folder starts with that folder's record.
+   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude writes `Result [key]: <observed>`. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
 3. **A key scan before every commit and push.**
    - A commit is judged on what it will record. That covers the staged diff, the changes `-a` picks up, and the files that a `git add` earlier in the same command is about to stage.
    - A push is judged on the commits that no remote has yet.
@@ -77,7 +77,7 @@ The Turkish forms `Öngörü [anahtar]: …` and `Sonuç [anahtar]: …` are rea
 A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis whose result misses is ruled out, and it does not count against the model's calibration.
 
 **The report:** ask "COL report" or run `/col:report`. It shows the last 30 days:
-- how many finished turns the claim check read, flagged and blocked, and how the blocks turned out;
+- how many finished turns the claim check read, flagged and blocked, and which answers to a block admitted or disputed it (a cue, not a hit rate);
 - how the predictions did: how many held or missed, which way the misses went, and which ones still wait for a result;
 - what the key scan stopped.
 

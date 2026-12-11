@@ -57,8 +57,8 @@ TEXT = {
         "r_empty": "Nothing recorded in the last {days} days.",
         "r_claims": "Claim check: {turns} finished turns checked, {flagged} flagged, {blocked} blocked.",
         "r_kinds": "  Flagged: {kinds}.",
-        "r_labels": ("  How the blocks turned out, from the answers to them: {right} right, {wrong} wrong, "
-                     "{unclear} unclear."),
+        "r_labels": ("  Cues in the answers to the blocks: {right} admitted, {wrong} disputed, {unclear} with no "
+                     "cue. Not a hit rate: whether a block was right is known only by reading the case."),
         "r_ledger": "Prediction ledger: {preds} predictions, {results} results.",
         "r_compared": "  Compared: {held} held, {missed} missed, {nc} could not be compared.",
         "r_grounded": "  {grounded} of {results} results give a number that appears in real tool output.",
@@ -130,8 +130,8 @@ TEXT = {
         "r_claims": ("İddia kontrolü: biten {turns} turun {flagged} tanesinde sorun bulundu, {blocked} tanesi "
                      "durduruldu."),
         "r_kinds": "  Bulunanlar: {kinds}.",
-        "r_labels": ("  Durdurmalar, onlara verilen cevaplara göre: {right} doğru, {wrong} yanlış, {unclear} "
-                     "belirsiz."),
+        "r_labels": ("  Durdurmalara verilen cevaplardaki işaret: {right} kabul, {wrong} itiraz, {unclear} işaret "
+                     "yok. İsabet ölçüsü değil: durdurmanın doğru olup olmadığı olay okunmadan bilinmez."),
         "r_ledger": "Öngörü defteri: {preds} öngörü, {results} sonuç.",
         "r_compared": "  Karşılaştırma: {held} tuttu, {missed} tutmadı, {nc} karşılaştırılamadı.",
         "r_grounded": "  {results} sonucun {grounded} tanesindeki sayı gerçek araç çıktısında geçiyor.",

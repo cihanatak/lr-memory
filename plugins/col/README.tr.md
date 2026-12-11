@@ -23,7 +23,7 @@ COL o dış işareti getirir. Denetlenebilecek her şeyi, gerçekten çalışan 
    - arka plan işleri;
    - geri alınamayan adımlar: `git push`, paket yayımlama, dağıtım ya da Kaggle gönderimi gibi.
 
-   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude `Sonuç [anahtar]: <gözlenen>` yazar. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
+   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude `Sonuç [anahtar]: <gözlenen>` yazar. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
 3. **Her commit ve push öncesinde anahtar taraması.**
    - Bir commit, kaydedeceği şeye göre değerlendirilir. Buna sahnedeki değişiklikler, `-a`'nın alacağı değişiklikler ve aynı komutta daha önce gelen bir `git add`'in sahneye koymak üzere olduğu dosyalar girer.
    - Bir push, henüz hiçbir uzak depoda olmayan commit'lere göre değerlendirilir.
@@ -79,7 +79,7 @@ Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
 `Hipotez [anahtar]: …` denenen rakip açıklamalardan birini adlandırır. Sonucu tutmayan hipotez elenmiş olur ve modelin isabet kaydına hata olarak yazılmaz.
 
 **Rapor:** "COL raporu" deyin ya da `/col:report` çalıştırın. Son 30 günü gösterir:
-- iddia kontrolünün kaç biten turu okuduğu, kaçında sorun bulduğu, kaçını durdurduğu ve durdurmaların nasıl sonuçlandığı;
+- iddia kontrolünün kaç biten turu okuduğu, kaçında sorun bulduğu, kaçını durdurduğu ve durdurmalara verilen cevaplardan kaçının durdurmayı kabul ettiği, kaçının itiraz ettiği (isabet ölçüsü değil, işaret);
 - öngörülerin nasıl gittiği: kaçının tuttuğu, kaçının tutmadığı, tutmayanların hangi yöne saptığı ve hangilerinin hâlâ sonuç beklediği;
 - anahtar taramasının neleri durdurduğu.
 

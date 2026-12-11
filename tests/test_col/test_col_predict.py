@@ -196,6 +196,20 @@ def test_a_due_prediction_comes_back_once_at_the_next_prompt(col_data):
     assert hook("UserPromptSubmit", session_id="other", prompt="how is it going") is None  # not its business
 
 
+def test_only_fresh_open_predictions_come_back_newest_first(col_data):
+    col_data.mkdir(parents=True, exist_ok=True)
+    recs = [{"at": _ago(h + 1), "type": "prediction", "session": SESSION, "key": key, "text": "average 48–52",
+             "low": 48, "high": 52, "due": _ago(h), "source": "command"}
+            for key, h in (("old", 72), ("a", 30), ("b", 20), ("c", 10), ("d", 5))]
+    (col_data / "predictions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs), encoding="utf-8")
+    text = hook("UserPromptSubmit", prompt="how is it going")["hookSpecificOutput"]["additionalContext"]
+    assert [k for k in ("d", "c", "b", "a", "old") if f"[{k}]" in text] == ["d", "c", "b"]
+    assert text.index("[d]") < text.index("[c]") < text.index("[b]")  # newest first
+    text = hook("UserPromptSubmit", prompt="and now?")["hookSpecificOutput"]["additionalContext"]
+    assert "[a]" in text and "[old]" not in text  # three days old: left alone
+    assert hook("UserPromptSubmit", prompt="and now?") is None
+
+
 def test_a_duration_sets_when_the_result_is_due():
     at = datetime(2026, 10, 27, 12, 0, tzinfo=timezone.utc)
     assert predict._due("3 files change (~2 min)", at) == "2026-10-27T12:02:00Z"
