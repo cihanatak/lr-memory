@@ -119,6 +119,16 @@ def test_the_note_keeps_the_pointer_when_the_rest_is_too_long():
     assert len(text) <= note.NOTE_CHARS and text.endswith("show <ref>).") and "/t.jsonl" in text
 
 
+def test_the_note_names_the_changed_files_and_leaves_the_paths_to_the_trail():
+    ep = {"lang": "en", "at": "2026-10-25T10:00:00Z", "transcript": "/t.jsonl",
+          "edited": [[f"/repo/src/deep/m{i}.py", 20 - i] for i in range(18)] + [["C:\\repo\\win.py", 1]],
+          "final": "x" * 900 + "the end"}
+    text = note.note(ep, "/data/trail.json")
+    assert note.NOTE_CHARS == 6000 and "m0.py (×20)" in text and "m14.py (×6)" in text
+    assert "m15.py" not in text and "/repo/src/deep" not in text and " and 4 more" in text
+    assert '"' + "x" * (note.FINAL_CHARS - 7) + 'the end"' in text and "x" * note.FINAL_CHARS not in text
+
+
 def test_the_hooks_write_the_trail_add_the_summary_and_put_the_note_back(transcript):
     write(transcript, [row("user", "Keep the old API; add the flag only.", origin={"kind": "human"}),
                        row("assistant", [{"type": "text", "text": "Adding the flag now."}])])

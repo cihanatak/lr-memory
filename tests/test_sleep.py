@@ -333,6 +333,22 @@ def test_a_claude_that_is_not_signed_in_stops_the_pass_with_what_to_do(stores, m
     assert sleep._load(common.DATA / "sleep" / "state.json", {})["projects"] == {}
 
 
+def test_a_failed_model_call_is_tried_again_and_every_failure_is_kept(stores, transcript, model, monkeypatch):
+    monkeypatch.setenv("LR_MEMORY_SLEEP_RETRY_WAIT", "0")
+    mem = memory(stores)
+    write(transcript, [row("user", "From now on never push to main without asking me first.", at=at(2))])
+    model.reply({"_error": "API Error: 529 overloaded"}, {"proposals": [], "summary": "Nothing new."})
+    rec = sleep.run(now=NOW)
+    assert model.calls == 2 and rec["projects"][0]["error"] == "" and rec["projects"][0]["summary"] == "Nothing new."
+    assert "proj" in sleep._load(common.DATA / "sleep" / "state.json", {})["projects"]  # the window moved on
+    model.reply({"_error": "API Error: 529 overloaded"})
+    rec = sleep.run(hours=24, now=NOW + timedelta(minutes=5))
+    assert model.calls == 2 + sleep.RETRY_TRIES and "overloaded" in rec["projects"][0]["error"]
+    failures = (common.DATA / "sleep" / "failures.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(x)["attempt"] for x in failures] == [1, 1, 2, 3]
+    assert (mem / "MEMORY.md").read_text(encoding="utf-8") == "# Memory\n"
+
+
 def test_daily_mode_starts_one_pass_a_day_from_a_session_start(stores, monkeypatch):
     import lrm
     started = []

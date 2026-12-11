@@ -44,6 +44,8 @@ INDEX_LINE_CHARS = 200  # Claude Code asks for index entries under ~200 characte
 INDEX_LINES, INDEX_BYTES = 200, 25_000  # past these, sessions read only part of MEMORY.md
 BUSY_S = 120  # MEMORY.md written this recently: a session is writing memory now
 DREAM_LOCK_S = 3600  # Claude Code's own consolidation (auto-dream) holds .consolidate-lock while it runs
+RETRY_TRIES = 3  # model calls per project: a limit, an overload or an answer without the structure is often gone soon
+RETRY_BUDGET_S = 3600  # no new try once the pass has run this long (another pass may start after RUN_LOCK_S)
 TYPES = ("user", "feedback", "project", "reference")
 STATED = ("directive", "fact")  # bases written the same day; a lesson waits as a candidate
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*\.md")
@@ -202,6 +204,10 @@ TEXT = {
 }
 
 
+class ModelFailed(RuntimeError):
+    """The model call came back without the structure the pass needs; a later try may get it."""
+
+
 class LoginError(RuntimeError):
     """The claude that sleep starts is not signed in; every other project would fail the same way."""
 
@@ -358,18 +364,40 @@ def ask(text: str) -> dict:
         payload = json.loads(r.stdout)
     except ValueError:
         said = (r.stderr or r.stdout).strip()[-300:]
-        raise (LoginError if LOGIN.search(said) else RuntimeError)(f"claude exited {r.returncode}: {said}") from None
+        raise (LoginError if LOGIN.search(said) else ModelFailed)(f"claude exited {r.returncode}: {said}") from None
     if payload.get("is_error"):
         said = str(payload.get("result"))[:300]
-        raise (LoginError if LOGIN.search(said) else RuntimeError)(f"claude: {said}")
+        raise (LoginError if LOGIN.search(said) else ModelFailed)(f"claude: {said}")
     data = payload.get("structured_output")
     if not isinstance(data, dict):
         result = str(payload.get("result") or "")
-        data = json.loads(result[result.index("{"): result.rindex("}") + 1])
+        try:
+            data = json.loads(result[result.index("{"): result.rindex("}") + 1])
+        except ValueError:  # a usage limit or a refusal answers in a sentence
+            raise ModelFailed(f"no structure in the answer (subtype {payload.get('subtype')}): "
+                              f"{keys.mask(result.strip())[:300]}") from None
     usage = payload.get("usage") or {}
     data["_usage"] = {k: int(usage.get(k) or 0) for k in USAGE}
     data["_model"] = ", ".join(sorted(payload.get("modelUsage") or {}))
     return data
+
+
+def ask_again(text: str, started: float) -> dict:
+    """ask, tried again after a failure while the pass has time. One failed call used to cost a project its pass until
+    the next day. Every failure is kept in failures.jsonl, since the report shows only the last error."""
+    wait = float(os.environ.get("LR_MEMORY_SLEEP_RETRY_WAIT") or 300)
+    for attempt in range(1, RETRY_TRIES + 1):
+        try:
+            return ask(text)
+        except (ModelFailed, subprocess.TimeoutExpired, OSError) as e:
+            _dir().mkdir(parents=True, exist_ok=True)
+            with open(_dir() / "failures.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "attempt": attempt,
+                                    "error": keys.mask(f"{type(e).__name__}: {e}")[:400]}, ensure_ascii=False) + "\n")
+            if attempt >= RETRY_TRIES or time.time() - started + wait > RETRY_BUDGET_S:
+                raise
+            time.sleep(wait)
+    raise ModelFailed("no tries")  # not reached; RETRY_TRIES is at least 1
 
 
 def verify(p: dict, msgs: list, commits: dict, memdir: Path) -> str:
@@ -475,7 +503,8 @@ def _blank(project: str, start: datetime) -> dict:
             "model": "", "skipped": "", "error": "", "index": None}
 
 
-def _project(out: dict, found: dict, cands: dict, today: str, dry_run: bool, log: list) -> None:
+def _project(out: dict, found: dict, cands: dict, today: str, dry_run: bool, log: list,
+             started: float | None = None) -> None:
     memdir = memory_dir(out["project"])
     index = memdir / "MEMORY.md" if memdir else None
     if memdir is None:
@@ -490,7 +519,7 @@ def _project(out: dict, found: dict, cands: dict, today: str, dry_run: bool, log
     msgs, out["dropped"] = _fit(found["messages"])
     out["messages"], out["commits"] = len(msgs), len(found["commits"])
     lang = common.lang(" ".join(m["text"] for m in msgs[-50:]))
-    data = ask(prompt(memdir, msgs, found["commits"], cands, today, LANGUAGE[lang]))
+    data = ask_again(prompt(memdir, msgs, found["commits"], cands, today, LANGUAGE[lang]), started or time.time())
     out["usage"], out["model"] = data.get("_usage", {}), data.get("_model", "")
     out["summary"] = str(data.get("summary") or "").strip()
     backup = _dir() / "backup" / today / out["project"]
@@ -527,7 +556,7 @@ def _project(out: dict, found: dict, cands: dict, today: str, dry_run: bool, log
 
 def run(hours: float | None = None, dry_run: bool = False, only: str = "", now: datetime | None = None) -> dict:
     """One pass over every project with new messages; the report is saved under DATA/sleep/reports."""
-    now = now or datetime.now(timezone.utc)
+    now, started = now or datetime.now(timezone.utc), time.time()
     today, d = now.astimezone().strftime("%Y-%m-%d"), _dir()
     state = _load(d / "state.json", {})
     last = state.setdefault("projects", {})
@@ -548,7 +577,7 @@ def run(hours: float | None = None, dry_run: bool = False, only: str = "", now: 
     for i, project in enumerate(active[:MAX_PROJECTS]):
         out = _blank(project, start_of(project))
         try:
-            _project(out, found[project], cands.setdefault(project, {}), today, dry_run, log)
+            _project(out, found[project], cands.setdefault(project, {}), today, dry_run, log, started)
         except LoginError:
             out["error"] = "login"
         except Exception as e:  # one project's failure must not cost the others their pass

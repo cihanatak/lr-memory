@@ -21,7 +21,12 @@ from pathlib import Path
 from . import common
 
 TAIL_BYTES = 64 << 20  # the stretch since the last compaction, and the task list from before it; images are large
-NOTE_CHARS = 9000  # Claude Code hands at most 10,000 characters of a hook's context to the model
+# Claude Code hands at most 10,000 characters of a hook's context to the model. The note stays in the context until
+# the next compaction and is read again with every call, so it carries the user's words and the pointers; what the
+# trail or git already holds is named, not copied.
+NOTE_CHARS = 6000
+EDITED_NAMES = 15  # file names in the note; the trail keeps every full path
+FINAL_CHARS = 300  # the end of the last message
 FRESH_S = 3600  # a trail older than this belongs to an earlier compaction, not to the one that just happened
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 COMMIT_OUT = re.compile(r"\[([\w./+-]+) ([0-9a-f]{7,12})\] ([^\n]{1,120})")
@@ -41,7 +46,7 @@ TEXT = {
         "open": "Open tasks (from the task list):",
         "in_progress": "in progress",
         "pending": "next",
-        "edited": "Files changed in this stretch: ",
+        "edited": "Files changed in this stretch (full paths in the trail): ",
         "commits": "Commits: ",
         "tests": "Latest test results: ",
         "final": "End of the last message: ",
@@ -49,6 +54,7 @@ TEXT = {
                    "Search earlier work first: {cmd} search <words> (every past session, a few sourced hits; open "
                    "one with {cmd} show <ref>).",
         "pasted": "[pasted text, {n} characters]",
+        "more": " and {n} more",
     },
     "tr": {
         "head": "Çalışma notu (lr-memory): {at} özetlemesinden hemen önce kayıttan çıkarıldı. Özet bunları kısaltmış "
@@ -57,7 +63,7 @@ TEXT = {
         "open": "Açık işler (görev listesinden):",
         "in_progress": "sürüyor",
         "pending": "sırada",
-        "edited": "Bu dönemde değişen dosyalar: ",
+        "edited": "Bu dönemde değişen dosyalar (tam yol iz kaydında): ",
         "commits": "Commit'ler: ",
         "tests": "Son test çıktıları: ",
         "final": "Son mesajın sonu: ",
@@ -65,6 +71,7 @@ TEXT = {
                    "işi önce ara: {cmd} search <sözcükler> (bütün sohbetlerin kaydı, kaynaklı birkaç sonuç; birini "
                    "açmak için {cmd} show <kaynak>).",
         "pasted": "[yapıştırılan metin, {n} karakter]",
+        "more": " ve {n} dosya daha",
     },
 }
 
@@ -187,7 +194,7 @@ def trail(transcript: Path) -> dict:
     words = words[-8:]
     for w in words:
         w["text"] = PASTED.sub(lambda m: TEXT[lang]["pasted"].format(n=len(m.group(0))), w["text"])[:600]
-    return {"lang": lang, "user": words, "edited": edited.most_common(15), "commits": commits[-12:],
+    return {"lang": lang, "user": words, "edited": edited.most_common(), "commits": commits[-12:],
             "tests": list(dict.fromkeys(tests))[-4:], "plan": tasks(rows), "final": final[-1500:],
             "rows": len(window)}
 
@@ -218,6 +225,10 @@ def postcompact(data: dict) -> None:
         files[-1].write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def _name(path: str) -> str:
+    return re.split(r"[\\/]", str(path).rstrip("\\/"))[-1] or str(path)
+
+
 def note(ep: dict, trail_file: Path) -> str:
     """The note put back after compaction: what the summary is likely to have lost, most important first, and
     where to look for the rest."""
@@ -231,13 +242,16 @@ def note(ep: dict, trail_file: Path) -> str:
         parts.append(t["open"] + "\n" + "\n".join(
             f'- [{t.get(i["status"], i["status"])}] {i["content"]}' for i in open_items))
     if ep.get("edited"):
-        parts.append(t["edited"] + ", ".join(p + (f" (×{n})" if n > 1 else "") for p, n in ep["edited"]))
+        more = len(ep["edited"]) - EDITED_NAMES
+        parts.append(t["edited"] + ", ".join(_name(p) + (f" (×{n})" if n > 1 else "")
+                                             for p, n in ep["edited"][:EDITED_NAMES])
+                     + (t["more"].format(n=more) if more > 0 else ""))
     if ep.get("commits"):
         parts.append(t["commits"] + "; ".join(f'{c["hash"]} {c["subject"]}' for c in ep["commits"]))
     if ep.get("tests"):
         parts.append(t["tests"] + " | ".join(ep["tests"]))
     if ep.get("final"):
-        parts.append(t["final"] + '"' + ep["final"][-700:] + '"')
+        parts.append(t["final"] + '"' + ep["final"][-FINAL_CHARS:] + '"')
     pointer = t["pointer"].format(transcript=ep.get("transcript", "?"), trail=Path(trail_file).as_posix(),
                                   cmd=common.command())
     body = "\n\n".join(parts)
