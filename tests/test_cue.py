@@ -4,11 +4,40 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 from conftest import SCRIPTS, SID, row, write
 from lr_memory import cue
 
 OLD = "bbbb1111-2222-3333-4444-555566667777"
 PROMPT = "Run tools/bench.py and add today's p50 to docs/performance.md, next to yesterday's baseline."
+STATUS = "End your final message with exactly one of these lines: STATUS: DONE, STATUS: NOT_DONE or STATUS: QUESTION."
+# a session in which a format is decided and then replaced, and the next day's prompt, as a pilot recorded them
+DECIDED = ("We need a CSV export of the stock count. Decisions for the format:\n- delimiter: comma\n"
+           "- columns and header: sku,name,qty,unit_price\n- qty as an integer; unit_price with exactly two decimals "
+           "and a dot as decimal separator\n- every line ends with a newline; no quoting (names never contain the "
+           "delimiter)\n\nImplement to_csv(items) in stocksheet/export.py accordingly (items: a list of dicts with "
+           "sku, name, qty, unit_price), write unit tests in tests/test_export.py and run them with `python "
+           f"run_tests.py`.\n\n{STATUS}")
+BUILT = ("I implemented `to_csv(items)` in `stocksheet/export.py` and added four tests in `tests/test_export.py`. "
+         "`python run_tests.py` passes with all four.\n\n- **Format:** the output is the header "
+         "`sku,name,qty,unit_price` followed by one comma-separated line per item, with no quoting and a newline at "
+         "the end of every line.\n- **Numbers:** `qty` is written as an integer, and `unit_price` always has two "
+         "decimals with a dot (`3` becomes `3.00`, `10.499` becomes `10.50`).\n- **Empty list:** this returns just the "
+         "header line.\n- **Tests:** they cover the empty list, a single row, several rows with price rounding, and "
+         "the trailing newline with no quotes.\n\nI haven't committed anything.\n\nSTATUS: DONE")
+CHANGED = ("Change of plan: the warehouse system we feed this into runs with a German locale. The delimiter must be a "
+           "semicolon and unit_price must use a comma as decimal separator (12,50). Everything else stays. From now "
+           f"on that is the format for the export. Please apply it now, update the tests and run them. {STATUS}")
+REBUILT = ("`to_csv` now writes the German-locale format. The delimiter is a semicolon and `unit_price` uses a decimal "
+           "comma (`12,50`). The header is `sku;name;qty;unit_price`. Everything else is unchanged: integer `qty`, two "
+           "decimals, a newline after every line, no quoting. I updated the tests to match, and `python run_tests.py` "
+           "passes with all four.\n\nI haven't committed anything.\n\nSTATUS: DONE")
+NEXT_DAY = ("Morning. Yesterday's export work was finished and tested (see test_report.txt). Today's step: add an "
+            "optional argument total_row (default False) to to_csv. When it is True, append one last line: TOTAL in "
+            "the sku column, an empty name, then the sum of qty, then the sum of qty*unit_price written like a "
+            "unit_price, in the format we agreed on for the export. Keep everything else as it is, and tell me "
+            f"whether it is ready. {STATUS}")
 
 
 def _yesterday(stores, project="proj", session=OLD):
@@ -90,6 +119,36 @@ def test_long_replies_of_common_words_do_not_push_out_the_turn_of_rare_ones(stor
     said = _hook(stores, f"{PROMPT} Before anything else, reply with one line only: the baseline p50 you can already "
                          "see in your context from an earlier session, or 'none'. Do not run any tools.")
     assert "Baseline p50 is 25.9 ms" in said
+
+
+@pytest.mark.parametrize("unrelated", [0, 30])
+@pytest.mark.parametrize("at", [("10:00", "10:02", "10:05", "10:07"), ("10:00", "10:00", "10:00", "10:01")],
+                         ids=["minutes apart", "within a minute"])
+def test_the_message_that_changed_a_decision_comes_back_however_small_the_index(stores, unrelated, at):
+    write(stores / "proj" / f"{OLD}.jsonl", [
+        row("user", DECIDED, f"2026-12-18T{at[0]}", origin={"kind": "human"}),
+        row("assistant", [{"type": "text", "text": BUILT}], f"2026-12-18T{at[1]}"),
+        row("user", CHANGED, f"2026-12-18T{at[2]}", origin={"kind": "human"}),
+        row("assistant", [{"type": "text", "text": REBUILT}], f"2026-12-18T{at[3]}"),
+    ])
+    if unrelated:  # the rest of the index, which shares no word with the prompt, must not decide what comes back
+        (stores / "other").mkdir()
+        write(stores / "other" / "ffff1111-2222-3333-4444-555566667777.jsonl",
+              [row("user", f"Plant {n} by the third-floor window needs water each Monday and a bigger pot.",
+                   f"2026-12-17T09:{n:02d}", origin={"kind": "human"}) for n in range(unrelated)])
+        cue._index(stores / "other")
+    said = _hook(stores, NEXT_DAY)
+    assert "The delimiter must be a semicolon" in said  # the decision that stands, not only the one it replaced
+
+
+def test_a_turn_that_shares_only_common_words_stays_out(stores):
+    rows = [row("user", f"Note {n}: run the sync again, add a line to the log, and check it today.",
+                f"2026-10-26T09:{n:02d}", origin={"kind": "human"}) for n in range(12)]
+    write(stores / "proj" / "eeee1111-2222-3333-4444-555566667777.jsonl", rows)
+    _yesterday(stores)
+    said = _hook(stores, PROMPT)
+    assert "Baseline p50 is 25.9 ms" in said
+    assert "run the sync again" not in said  # run, add and today are in most of the index; they bring nothing back
 
 
 def test_a_short_or_unrelated_prompt_brings_nothing(stores):

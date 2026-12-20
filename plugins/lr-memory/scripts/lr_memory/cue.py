@@ -85,14 +85,14 @@ def _reply(path: Path, start: int, end: int) -> str:
 
 def turns(prompt: str, session: str, project: Path, skip: set = frozenset()) -> list:
     """The best turns of the project's earlier sessions for this prompt, best first: [{ref, at, said, answer}]. A
-    turn is a user message and what followed it; it scores as its best hit by BM25, which weighs a match by its
-    length, so that a long reply sharing many of a prompt's common words does not outrank a message sharing its rare
-    ones."""
+    turn is a user message and what followed it; it scores as its best hit by the hit's weight (archive.search),
+    which is BM25 and so weighs a match by its length: a long reply sharing many of a prompt's common words does not
+    outrank a message sharing its rare ones."""
     terms = archive._terms(prompt)
     earlier = {p.stem for p in project.glob("*.jsonl")} - {session}
     if len(terms) < MIN_TERMS or not earlier:
         return []
-    hits = [h for h in archive.search(prompt, k=200, kinds=",".join(KINDS), within=sorted(earlier))
+    hits = [h for h in archive.search(prompt, k=200, kinds=",".join(KINDS), within=sorted(earlier), repeats=True)
             if h["hits"] >= MIN_TERMS]
     if not hits:
         return []
@@ -107,13 +107,13 @@ def turns(prompt: str, session: str, project: Path, skip: set = frozenset()) -> 
             i = bisect.bisect_right(starts[s], _line(h["ref"])) - 1
             key = f"{s}:{starts[s][i] if i >= 0 else _line(h['ref'])}"
             end = starts[s][i + 1] if i + 1 < len(starts[s]) else 0  # where the next turn starts
-            if key not in skip and (key not in best or h["bm25"] < best[key][0]["bm25"]):  # bm25: lower is better
+            if key not in skip and (key not in best or h["weight"] > best[key][0]["weight"]):
                 best[key] = (h, end)
-        ranked = sorted(best.items(), key=lambda kv: kv[1][0]["bm25"])
+        ranked = sorted(best.items(), key=lambda kv: -kv[1][0]["weight"])
         pats = [archive._pattern(w) for w in archive._words(terms)]
         out = []
         for key, (h, end) in ranked[:TURNS]:
-            if h["bm25"] > FLOOR * ranked[0][1][0]["bm25"]:
+            if h["weight"] < FLOOR * ranked[0][1][0]["weight"]:
                 break
             s, start = key.rpartition(":")[0], _line(key)
             said = con.execute("select text from docs where session = ? and ref = ? and kind in ('user', 'prompt')",

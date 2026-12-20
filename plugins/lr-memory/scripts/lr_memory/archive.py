@@ -36,6 +36,8 @@ BUDGET_S = 40.0  # a search indexes at most this long, newest sessions first; th
 STALE_LOCK_S = 3600
 COMMIT_OUT = re.compile(r"\[([\w./+-]+) ([0-9a-f]{7,12})\] ([^\n]{1,160})")
 WEIGHT = {"memory": 1.3, "commit": 1.3, "user": 1.1, "summary": 0.9, "report": 0.9, "step": 0.6, "prompt": 0.6}
+K1, B = 1.2, 0.75  # BM25's usual constants, for a hit's weight
+WORD = re.compile(r"[^\W_]+")
 # a search is not work; indexed, it would find itself
 SEARCH_CALL = re.compile(r"(?:lrm\.py|run\.sh)[\"']?\s+(?:search|show)\b")
 NAME = re.compile(r"[^\\/:*?\"<>|]+")
@@ -308,10 +310,18 @@ def _pattern(term: str) -> re.Pattern:
                       + (r"(?![^\W_])" if _exact(term) else ""))
 
 
-def search(query: str, k: int = 8, kinds: str = "", since: str = "", session: str = "", within=()) -> list:
+def search(query: str, k: int = 8, kinds: str = "", since: str = "", session: str = "", within=(),
+           repeats: bool = False) -> list:
     """The best k hits. A hit scores the rarity (IDF) of each query term it carries, the whole word's when it has
     that and the stem's otherwise, so one exact name outweighs several common words; BM25 weighted by kind breaks
-    ties. within: these sessions only."""
+    ties. within: these sessions only. repeats: keep every hit of one minute of one session, not only its best; the
+    cue asks for them, because two turns can fall in one minute and it picks each turn's best hit itself.
+
+    A hit's weight is BM25 over the same terms with the same IDF, which never falls to zero: how often the hit says
+    a term and how long the hit is count too. SQLite's own BM25 gives a word nothing once half the index has it. On
+    a small index, a new project's, that left a hit's standing to whether it held a word no other text did: in a
+    pilot of four texts the message that changed a decision weighed nothing, and the cue brought back only the
+    decision it had replaced."""
     terms = _terms(query)
     if not terms:
         return []
@@ -346,18 +356,27 @@ def search(query: str, k: int = 8, kinds: str = "", since: str = "", session: st
     finally:
         con.close()
     pats = {w: _pattern(w) for w in words}
+    sizes = [len(WORD.findall(row[0])) for row in rows]
+    mean = sum(sizes) / len(sizes) if any(sizes) else 1.0  # of the texts found: near enough, and no scan of the index
     ranked = []
-    for t, kd, s, a, r, b in rows:
+    for (t, kd, s, a, r, b), size in zip(rows, sizes):
         folded = fold(t)
-        found = [idf[full] if pats[full].search(folded) else idf[stem] if pats[stem].search(folded) else 0.0
-                 for stem, full in terms]
+        found, weight = [], 0.0
+        for stem, full in terms:
+            rarity, n = idf[full], len(pats[full].findall(folded))
+            if not n:
+                rarity, n = idf[stem], len(pats[stem].findall(folded))
+            found.append(rarity if n else 0.0)
+            if n:
+                weight += rarity * n * (K1 + 1) / (n + K1 * (1 - B + B * size / mean))
         ranked.append({"text": t, "kind": kd, "session": s, "at": a, "ref": r, "hits": sum(1 for f in found if f),
-                       "score": round(sum(found), 2), "bm25": b * WEIGHT.get(kd, 1.0)})
+                       "score": round(sum(found), 2), "bm25": b * WEIGHT.get(kd, 1.0),
+                       "weight": weight * WEIGHT.get(kd, 1.0)})
     ranked.sort(key=lambda h: (-h["score"], h["bm25"]))  # bm25 is negative: lower is better
     seen, best = set(), []
     for h in ranked:
         hit_keys = {h["text"].split()[0] if h["kind"] == "commit" else h["ref"]}
-        if h["session"]:
+        if h["session"] and not repeats:
             hit_keys.add((h["session"], h["at"], h["kind"]))  # one minute of one session often says a thing twice
         if hit_keys & seen:
             continue
