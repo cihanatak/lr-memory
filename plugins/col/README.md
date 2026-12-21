@@ -16,6 +16,7 @@ COL brings the outside signal. It checks what can be checked against what ran an
    - A commit it names must exist.
    - A file it cites must be on disk.
    - A test count it gives must appear in real test output from the session.
+   - Tests it calls passing must have run after the turn's last code change.
    - "Done, I fixed it" needs a tool run in the turn, and "committed" needs a commit command or a commit id.
 
    A false claim blocks the stop and lists what is not backed. Claude then shows the evidence or takes the claim back. COL blocks at most twice per turn, so it can never trap a session.
@@ -102,6 +103,12 @@ A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis w
   - "Ran N tests … OK" (unittest).
 
   A count that is denied, withdrawn or asked about is not a claim.
+- **Tests that ran before the code changed:** claims that the tests pass, with a count or without one ("all 12 tests passed", "the tests pass", "the suite is green", "testler geçiyor"). COL reads the session's tool calls in order. It flags the claim when a code change of this turn comes after the last test run that passed, and no test run has passed since.
+  - A code change is a successful `Edit`, `Write`, `MultiEdit` or `NotebookEdit` of a file in the project. So are `sed -i`, `git apply`, `git restore`, `git checkout --`, `git reset --hard` and `git stash pop`.
+  - Not a code change: notes and documents (`.md`, `.txt`, `.rst`), a file outside the project, and an edit that failed.
+  - A test run is known by its command (pytest, unittest, vitest, jest, mocha, rspec, `go test`, `cargo test`, `dotnet test`, `npm test`, `node --test`, a make or gradle test task) or by a passing summary in its output.
+  - A message that says the run is old is not flagged: "I have not rerun them", "they passed before the last edit".
+  - Not checked: "the tests pass" with no count when no test ran in the session at all, and whether a run after the change reads the changed file.
 - **Work with no action behind it:** a message that opens with "done" and names new work when no tool ran in the turn. Also "committed" when no commit ran and no commit id is given. Neither is flagged if the message says the work was done earlier.
 - **Steps that cannot be taken back:**
   - `git push` (except with `--dry-run`), `git reset --hard`, `git clean -f`;

@@ -97,7 +97,8 @@ def stop(data: dict) -> None:
     except Exception as e:  # the ledger failing must not trap the session
         common.log_error(e)
     mode = common.setting("claims")
-    problems = claims.check(turn["final"], turn, results, cwd, str(path.parent / "memory")) if mode != "off" else []
+    problems = [] if mode == "off" else claims.check(turn["final"], turn, results, cwd, str(path.parent / "memory"),
+                                                     lambda: common.timeline(path))
     block = bool(problems) and mode == "on" and state.get("blocks", 0) < 2
     if mode != "off":
         common.log("checks", {"session": sid, "calls": len(turn["calls"]), "problems": problems, "blocked": block})
@@ -106,7 +107,8 @@ def stop(data: dict) -> None:
         state["pending"] = {"kind": problems[0]["kind"], "blocked_at": common.now(), "what": problems[0]["what"][:160]}
     common.save_state(sid, state)
     if block:
-        found = ("- " + t(lang, p["kind"], what=p["what"], n=p.get("n", "")) for p in problems)
+        found = ("- " + t(lang, p["kind"], what=p["what"], n=p.get("n", ""), file=p.get("file", ""))
+                 for p in problems)
         lines = [t(lang, "claims_head"), *found, t(lang, "claims_tail")]
         common.emit({"decision": "block", "reason": "\n".join(lines)})
 

@@ -248,6 +248,22 @@ def turn(path: Path) -> dict:
             "after_hook": after_hook or []}
 
 
+def timeline(path: Path, max_bytes: int = 16 << 20) -> list:
+    """The recent tool calls of the session in the order they finished, each with its output: {name, input, output,
+    failed, turn}. `turn` marks the calls made after the user's last message; a call with no result is left out."""
+    rows = [r for r in tail_rows(path, max_bytes) if not r.get("isSidechain")]
+    start = max((i for i, r in enumerate(rows) if user_text(r)), default=-1)
+    waiting, done = {}, []
+    for i, r in enumerate(rows):
+        for b in blocks(r):
+            if r.get("type") == "assistant" and b.get("type") == "tool_use":
+                waiting[b.get("id")] = {"name": b.get("name", ""), "input": b.get("input") or {}, "turn": i > start}
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in waiting:
+                done.append({**waiting.pop(b["tool_use_id"]), "output": result_text(b),
+                             "failed": bool(b.get("is_error"))})
+    return done
+
+
 def results_text(path: Path, max_bytes: int = 16 << 20) -> str:
     """The tool outputs of the recent part of the session: the evidence a final message may restate."""
     return "\n".join(result_text(b) for r in tail_rows(path, max_bytes, b'"tool_result"') for b in blocks(r)

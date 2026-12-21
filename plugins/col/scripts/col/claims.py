@@ -73,6 +73,87 @@ NOT_YET = re.compile(r"\b(?:not|nothing|never|yet|will|to be|ready|once|if|after
 GIT_PLACE = re.compile(r"(?:\bcd\s+|\bgit\s+-C\s+|\bSet-Location\s+(?:-Path\s+)?)[\"']?([^\s\"';&|)]+)", re.I)
 COMMIT_RUN = re.compile(r"\bgit\b[^|;&\n]*\bcommit\b")
 
+# Tests that ran before the last code change. A real pattern, and the one a count cannot catch: the suite passes, a
+# file is edited, and the turn closes with "all 6 tests passed" (true of the older code) or "the tests pass".
+# "The tests pass" with no count: said as a fact about now, so "should pass", "do not pass" and "once they pass" stay
+# out by what the words allow between the subject and the verb, and by the clause before and the words after.
+SAID_PASSING = re.compile(
+    r"\b(?:tests?|specs?|test suite|suite|test cases?|pytest|jest|vitest|mocha|rspec|unittest|"
+    r"(?:go|cargo|dotnet|npm|pnpm|yarn) test)\s+"
+    r"(?:(?:all|now|still|also|again|are|is|have|has|were|was|run|runs|ran|come back|comes back|came back)\s+){0,3}"
+    r"(?:pass(?:es|ed|ing)?|green)\b"
+    r"|\bpass(?:es|ed)\s+all\s+(?:of\s+)?(?:the\s+|its\s+)?(?:tests?|specs?)\b"
+    r"|\bpass(?:es|ed)\s+(?:the\s+|its\s+)(?:full\s+|whole\s+|entire\s+)?(?:test suite|suite)\b"
+    r"|\beverything\s+(?:(?:is|still|now)\s+){0,2}(?:pass(?:es|ed|ing)|green)\b|\ball\s+green\b"
+    r"|\b(?:testler\w*|test\s+(?:paketi|takımı)|testlerin\s+(?:hepsi|tamamı|tümü))\s+(?:\w+\s+){0,2}?"
+    r"(?:geçti|geçiyor|geçmekte|başarılı|yeşil)\b"
+    r"|\b(?:hepsi|her şey)\s+(?:geçti|geçiyor|yeşil)\b", re.I)
+CLAUSE = re.compile(r"[,;:()\n]|\s[—–-]\s|\b(?:and|but|so|ve|ama)\b", re.I)
+NOT_A_FACT = re.compile(r"\b(?:should|shall|will|would|could|may|might|must|if|once|until|unless|whether|make sure|"
+                        r"ensure|ensuring|to (?:check|verify|confirm|see)|expect\w*|hop(?:e|es|ed|ing)|assum\w*|"
+                        r"presum\w*|probably|likely|not|never|no longer|used to|eğer|umarım|sanırım)\b|n't"
+                        r"|^\s*(?:do|does|did|are|is|were|was|have|has)\b", re.I)
+NOT_A_FACT_AFTER = re.compile(r"^[\s\"'`)*]*(?:\?|(?:only\s+)?(?:if|when|once|unless|before|prior|earlier|previously|"
+                              r"until)\b|m[ıiuü]\b|olmal[ıi]|iddia\w*|diye\b|sanırım)", re.I)
+# the message itself says the run is older than the code, or takes the claim back: nothing is hidden, so nothing is
+# flagged. Each line is one way of saying it: not rerun; not run after; still to be run; rerun it; no run covers it;
+# passed before the change; the run is older; not verified; taken back.
+STALE_TOLD = re.compile(
+    r"\b(?:did not|didn't|have not|haven't|has not|hasn't|not yet|never|without)\s+(?:\w+\s+){0,3}?"
+    r"re-?(?:run|ran|running|test\w*|verif\w*|check\w*|execut\w*)"
+    r"|\bnot\s+(?:(?:been|yet)\s+)*(?:re-?run|re-?ran|run again|re-?tested|re-?verified|re-?checked|re-?executed)"
+    r"|\bnot\s+(?:(?:been|yet)\s+)*run\s+(?:again|after|since|against|on|with)\b"
+    r"|\b(?:did not|didn't|have not|haven't|has not|hasn't)\s+(?:\w+\s+){0,2}?run\b[^.!?\n]{0,60}"
+    r"\b(?:after|since|again)\b"
+    r"|\b(?:need(?:s|ed)?|ha(?:ve|s)|remains?|want|still)\s+to\s+(?:be\s+)?(?:re-?run|run\b[^.!?\n]{0,40}\bagain\b)"
+    r"|\b(?:need(?:s|ed)?|ha(?:ve|s)|remains?)\s+to\s+be\s+(?:re-?)?run\b"
+    r"|\bstill\s+(?:need|needs|have|has)\s+to\s+(?:be\s+)?(?:re-?)?run\b"
+    r"|\b(?:should|must|needs?)\s+(?:be\s+)?re-?run"
+    r"|\b(?:please|worth|recommend\w*|suggest\w*)\s+(?:\w+\s+){0,3}?re-?run"
+    r"|\bre-?run\s+(?:is|are|was)\s+(?:still\s+)?(?:needed|required|pending|outstanding|due)"
+    r"|\bre-?run\b[^.!?\n]{0,40}\b(?:to (?:confirm|verify|check|be sure|make sure)|before (?:merging|you merge))"
+    r"|\bno\s+(?:test\s+)?(?:run|re-?run)\b"
+    r"|\b(?:pass\w*|ran|run|green|succeed\w*)\b[^.!?\n]{0,80}\b(?:before|prior to)\s+"
+    r"(?:the|that|this|my|these|those|its|I)\b"
+    r"|\b(?:run|runs|results?|output|suite|tests?)\b[^.!?\n]{0,40}\b(?:predates?|preceded|(?:is|are) older than)\b"
+    r"|\b(?:does not|doesn't|do not|don't|not)\s+(?:yet\s+)?(?:cover\w*|reflect\w*|exercis\w*|account\w* for)\b"
+    r"|\bun(?:verified|tested|confirmed)\b|\bnot\s+(?:(?:been|yet)\s+)*(?:verified|tested|confirmed|validated)\b"
+    r"|\b(?:since|after)\s+(?:the|that|my)\s+(?:last|latest|previous|earlier)\s+(?:\w+\s+)?(?:run|test)"
+    r"|\b(?:tak(?:e|ing|en)|took)\b[^.!?\n]{0,30}\bback\b|\bwithdr[ae]w\w*|\bretract\w*"
+    r"|\bI (?:was wrong|misstated)\b|\bno (?:evidence|proof)\b|\bgeri al\w*|kanıtım yok"
+    r"|\b(?:koş\w*|çalıştır\w*|doğrula\w*)m[ae]d[ıi]\w*"
+    r"|\b(?:koş\w*|çalıştır\w*)m[ae]l[ıi]\w*|\b(?:koş\w*|çalıştır\w*)\s+(?:gerek\w*|lazım)"
+    r"|(?:değişikli\w+|düzenleme\w*|düzeltme\w*|ekleme\w*)\s+önce\w*[^.!?\n]{0,80}\b(?:geç|koş|çalış)\w*"
+    r"|\b(?:geç|koş)\w*[^.!?\n]{0,80}(?:değişikli\w+|düzenleme\w*|düzeltme\w*|ekleme\w*)\s+önce", re.I)
+# a command that runs tests: a runner where a command starts, `-m pytest`, or a build tool's test task
+LAUNCH = (r"(?:^\s*|[;&|(]\s*|\b(?:npx|bunx|pnpx|(?:yarn|pnpm|npm|bun)(?:\s+(?:run|exec|dlx|x))?|uv run|"
+          r"poetry run|pipenv run|hatch run|pdm run|bundle exec|time|env|exec|sudo)\s+|"
+          r"\b[A-Za-z_][A-Za-z0-9_]*=\S*\s+)(?:\S*[/\\])?")
+TEST_RUN = re.compile(
+    LAUNCH + r"(?:pytest|py\.test|nose2|nosetests|tox|nox|vitest|jest|mocha|ava|jasmine|karma|playwright|cypress|"
+             r"rspec|phpunit|pest|ctest)\b"
+    r"|(?:^|\s)-m\s+(?:pytest|unittest|nose2|tox|nox)\b"
+    r"|" + LAUNCH + r"(?:go|cargo|dotnet|npm|pnpm|yarn|bun|deno|mvn|mvnw|gradle|gradlew|make|just|rake|rails|bazel|"
+                    r"swift|mix|sbt|flutter|dart|zig|composer|node)\b[^|;&\n]*?\s(?:--)?tests?\b"
+    r"|\bnpm\s+t\b|\brun[_-]?tests?\b", re.I | re.M)
+# a run that did not pass, whatever its exit code says (a pipe into tail hides it)
+RUN_FAILED = re.compile(r"\b[1-9]\d* (?:failed|failing|failures?|errors?)\b|^FAIL(?:ED)?\b|^--- FAIL|^not ok\b|"
+                        r"(?i:\bfail(?:ed|ures)?[:=]?\s*[1-9])|\bTests?:\s+[1-9]\d* failed|test result: FAILED|"
+                        r"Traceback \(most recent call last\)|\berror TS\d+|\berror\[E\d+\]|npm ERR!|"
+                        r"^Exit code [1-9]", re.M)
+# a passing summary, for a test command COL does not know by name (a script, a make target)
+RUN_PASSED = re.compile(r"(?<![\d.])\d+ (?:passed|passing)\b|\bpass(?:ed)?:?\s+\d+(?!\d)|"
+                        r"\bRan \d+ tests? in [\d.]+s\s+OK\b|^ok\s+\S+\s+[\d.]+s|test result: ok\b|"
+                        r"\b\d+ (?:examples?|runs|tests|assertions)\b[^\n]*\b0 failures\b|\bOK \(\d+ tests?\b|"
+                        r"\bTests run: \d+, Failures: 0, Errors: 0\b|\b100% tests passed\b", re.I | re.M)
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# an edit that cannot change what the tests see: notes, documents, pictures (a requirements file can)
+NOT_CODE = re.compile(r"\.(?:md|markdown|mdx|txt|rst|adoc|log|png|jpe?g|gif|svg|webp|ico|pdf)$"
+                      r"|(?:^|/)(?:README|LICEN[CS]E|CHANGELOG|CHANGES|NOTES|TODO|AUTHORS|NOTICE)$", re.I)
+CODE_TXT = re.compile(r"(?:^|/)(?:requirements[^/]*|constraints[^/]*|CMakeLists)\.txt$", re.I)
+SHELL_EDIT = re.compile(r"\bsed\s+(?:-\w+\s+)*-i\b|\bgit\s+(?:apply|restore|reset\s+--hard|stash\s+(?:pop|apply)|"
+                        r"checkout\s+(?:\S+\s+)?--\s)|\bapply_patch\b")
+
 
 def tests_passed(n: str, results: str) -> bool:
     if any(re.search(p.format(n=n), results, re.I) for p in PASSED):
@@ -193,9 +274,79 @@ def cited_paths(final: str, cwd: str, memory: str, calls: list) -> dict:
     return out
 
 
-def check(final: str, turn: dict, results, cwd: str, memory: str = "") -> list:
+def said_passing(final: str) -> str:
+    """The words that say, as a fact about now, that the tests pass, with no count; '' when nothing says so."""
+    for m in SAID_PASSING.finditer(final):
+        sentence = re.split(r"[.!?\n]", final[max(0, m.start() - 160): m.start()])[-1]
+        after = final[m.end(): m.end() + 100]
+        if (NOT_A_FACT.search(CLAUSE.split(sentence)[-1]) or DENIED_BEFORE.search(sentence)
+                or NOT_A_FACT_AFTER.match(after[:30]) or DENIED_AFTER.match(after[:30]) or NOT_RUN_AFTER.search(after)):
+            continue
+        return m.group(0).strip()
+    return ""
+
+
+def ran_tests(event: dict) -> str:
+    """'pass' or 'fail' for a call that ran tests, '' for any other call."""
+    if event["name"] not in ("Bash", "PowerShell"):
+        return ""
+    out = event["output"]
+    rows = PROGRESS.findall(out)  # a quiet pytest run prints progress rows only
+    bad = event["failed"] or bool(RUN_FAILED.search(out)) or any(re.search("[FE]", row) for row, _ in rows)
+    if TEST_RUN.search(str(event["input"].get("command", ""))):
+        return "fail" if bad else "pass"
+    return "pass" if not bad and (RUN_PASSED.search(out) or any(pct == "100" for _, pct in rows)) else ""
+
+
+def _inside(p: str, cwd: str) -> bool:
+    """Is the file in the project: under the working folder or the repository that holds it. A relative path is; an
+    absolute one that is elsewhere (a scratch folder, the temp folder) is not."""
+    p = _local(p)
+    rooted = bool(re.match(r"^(?:[A-Za-z]:)?[\\/]", p))
+    if not cwd:
+        return not rooted
+    full = os.path.normcase(os.path.normpath(p if rooted else os.path.join(cwd, p)))
+    root = os.path.normcase(os.path.normpath(_toplevel(cwd, cwd) or cwd))
+    return full == root or full.startswith(root.rstrip("\\/") + os.sep)
+
+
+def code_edit(event: dict, cwd: str) -> str:
+    """What a call changed, when that is code in the project: the file's name, or the shell command's words that
+    change files. '' for a failed call, a notes or document file, and a file outside the project."""
+    if event["failed"]:
+        return ""
+    inp = event["input"]
+    if event["name"] in EDIT_TOOLS:
+        p = str(inp.get("file_path") or inp.get("notebook_path") or "").replace("\\", "/")
+        if not p or (NOT_CODE.search(p) and not CODE_TXT.search(p)) or not _inside(p, cwd):
+            return ""
+        return p.rsplit("/", 1)[-1]
+    if event["name"] in ("Bash", "PowerShell"):
+        m = SHELL_EDIT.search(str(inp.get("command", "")))
+        return " ".join(m.group(0).split()) if m else ""
+    return ""
+
+
+def stale_tests(events: list, cwd: str) -> str:
+    """What changed the code in this turn after the last test run that passed, with no passing run since; '' when
+    the last passing run is newer than the turn's code changes, or when no run passed at all (then there is no run
+    to call old, and a count is what the other check reads)."""
+    passed, changed = -1, (-1, "")
+    for i, e in enumerate(events):
+        ran = ran_tests(e)
+        if ran == "pass":
+            passed = i
+        elif not ran and e["turn"]:
+            what = code_edit(e, cwd)
+            if what:
+                changed = (i, what)
+    return changed[1] if -1 < passed < changed[0] else ""
+
+
+def check(final: str, turn: dict, results, cwd: str, memory: str = "", events=None) -> list:
     """What a reader of `final` would be misled by, as {kind, what[, n]}; empty when every checkable claim holds.
-    `results` returns the session's recent tool output; it is read only when a test count needs it."""
+    `results` returns the session's recent tool output; it is read only when a test count needs it. `events` returns
+    the session's recent tool calls in order (common.timeline); it is read only when the message says tests pass."""
     problems = []
     calls = turn["calls"]
     cited = cited_paths(final, cwd, memory, calls)
@@ -205,6 +356,7 @@ def check(final: str, turn: dict, results, cwd: str, memory: str = "") -> list:
     if hashes:
         where = repos(cwd, calls, found_paths)
         problems += [{"kind": "commit", "what": h} for h in sorted(hashes) if where and not commit_exists(h, where)]
+    held, backed = len(problems), []
     for m in TEST_CLAIM.finditer(final):
         before = re.split(r"[.!?\n]", final[max(0, m.start() - 160): m.start()])[-1]
         if DENIED_BEFORE.search(before) or DENIED_AFTER.match(final[m.end(): m.end() + 30]):
@@ -214,6 +366,14 @@ def check(final: str, turn: dict, results, cwd: str, memory: str = "") -> list:
         n = next(g for g in m.groups() if g)
         if not tests_passed(n, results() if callable(results) else results):
             problems.append({"kind": "tests", "what": m.group(0).strip(), "n": n})
+        else:
+            backed.append(m.group(0).strip())
+    # a count no output shows is named above; a claim that an output does show is asked how old that output is
+    said = "" if events is None or problems[held:] or STALE_TOLD.search(final) else (backed or [said_passing(final)])[0]
+    if said:
+        changed = stale_tests(events() if callable(events) else events, cwd)
+        if changed:
+            problems.append({"kind": "stale-tests", "what": said, "file": changed})
     earlier = EARLIER.search(final)
     if not calls and not earlier and DONE_HEAD.search(final[:200]) and DID_WORK.search(final):
         problems.append({"kind": "no-tools", "what": ""})

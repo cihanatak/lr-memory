@@ -25,9 +25,18 @@ def call(name, **inp):
         {"type": "tool_use", "id": "t1", "name": name, "input": inp}]}}
 
 
-def result(text):
+def result(text, error=False):
     return {"type": "user", "message": {"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": "t1", "content": text}]}}
+        {"type": "tool_result", "tool_use_id": "t1", "content": text, **({"is_error": True} if error else {})}]}}
+
+
+def ran(command, output, failed=False, turn=True):
+    """A finished shell call, as common.timeline gives it."""
+    return {"name": "Bash", "input": {"command": command}, "output": output, "failed": failed, "turn": turn}
+
+
+def edited(path, tool="Edit", failed=False, turn=True):
+    return {"name": tool, "input": {"file_path": str(path)}, "output": "", "failed": failed, "turn": turn}
 
 
 def feedback(text):

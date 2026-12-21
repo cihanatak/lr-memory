@@ -224,7 +224,7 @@ Testler yalnız geçici klasörler kullanır. Gerçek `~/.claude`'u hiç okumaz,
 ## COL
 
 **COL (Cognitive Operating Loop, bilişsel işletim döngüsü)** LR Memory'den bağımsızdır. Dört iş yapar:
-- Claude'un son mesajını gerçekten çalışanla karşılaştırır: andığı commit var olmalı, verdiği dosya diskte olmalı, söylediği test sayısı gerçek test çıktısında geçmeli.
+- Claude'un son mesajını gerçekten çalışanla karşılaştırır: andığı commit var olmalı, verdiği dosya diskte olmalı, söylediği test sayısı gerçek test çıktısında geçmeli, geçiyor dediği testler son kod değişikliğinden sonra koşmuş olmalı.
 - Uzun işlerden ve geri alınamayan adımlardan önce ölçülebilir öngörülerden bir defter tutar ve onları sonuçlarla karşılaştırır.
 - Bir anahtar taşıyacak commit'i ya da push'u durdurur.
 - Bir kontrol, bir düzenlemeden sonra yine aynı şekilde düşerse iki rakip açıklama ve onları ayırt eden tek bir komut ister. Ölçülen etkisi [deney düzeninde](bench/README.md); etki küçük.

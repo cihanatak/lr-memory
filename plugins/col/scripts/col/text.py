@@ -8,7 +8,8 @@ TEXT = {
                          "<what> <number or range> (~<time>)'. When the result is in, write 'Result [key]: <observed "
                          "number>' in your reply; COL compares the two from the numbers."),
         "rule_claims": ("When you stop, COL checks your last message: a commit you name must exist, a file you cite "
-                        "must be on disk, and a test count you give must appear in real test output."),
+                        "must be on disk, a test count you give must appear in real test output, and tests you "
+                        "call passing must have run after your last code change."),
         "calibration": "Your record in this folder: {held} of the last {n} compared predictions held.",
         "calibration_misses": " Of the misses, {low} came in below the range and {high} above.",
         "calibration_time": " Durations: {short} of {timed} took less time than predicted, {long} more.",
@@ -17,6 +18,8 @@ TEXT = {
         "path": "'{what}' is cited, but it is not on disk",
         "commit": "'{what}' is called a commit, but no repository in reach has it",
         "tests": "'{what}' is said, but no real test output shows {n} passing tests",
+        "stale-tests": ("'{what}' is said, but the code changed ({file}) after the last test run that passed, and no "
+                        "test run has passed since; run the tests again, or say they were not rerun"),
         "no-tools": "no tool ran in this turn, yet the message says new work was done",
         "commit-claim": ("the message says something was committed ('{what}'), but no commit ran in this turn and "
                          "no commit id is given"),
@@ -52,6 +55,7 @@ TEXT = {
                   "npm": "npm token", "kaggle": "Kaggle key", "private": "private key",
                   "file": "a file that holds secrets"},
         "problems": {"path": "file not on disk", "commit": "unknown commit", "tests": "test count not in any output",
+                     "stale-tests": "tests not rerun after a code change",
                      "no-tools": "work claimed with no tool run", "commit-claim": "commit claimed, none ran"},
         "r_head": "COL report, the last {days} days",
         "r_empty": "Nothing recorded in the last {days} days.",
@@ -79,7 +83,8 @@ TEXT = {
                          "[anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)'. Sonuç gelince cevabında 'Sonuç "
                          "[anahtar]: <gözlenen sayı>' yaz; COL ikisini sayılardan karşılaştırır."),
         "rule_claims": ("Durduğunda COL son mesajını denetler: andığın commit var olmalı, verdiğin dosya diskte "
-                        "olmalı, söylediğin test sayısı gerçek test çıktısında geçmeli."),
+                        "olmalı, söylediğin test sayısı gerçek test çıktısında geçmeli, geçiyor dediğin testler "
+                        "son kod değişikliğinden sonra koşmuş olmalı."),
         "calibration": "Bu klasördeki kaydın: karşılaştırılan son {n} öngörünün {held} tanesi tuttu.",
         "calibration_misses": " Tutmayanlardan {low} tanesi aralığın altında, {high} tanesi üstünde kaldı.",
         "calibration_time": " Süreler: {timed} sürenin {short} tanesi öngörüden kısa, {long} tanesi uzun sürdü.",
@@ -88,6 +93,8 @@ TEXT = {
         "path": "'{what}' anılıyor ama diskte yok",
         "commit": "'{what}' commit olarak anılıyor ama erişilen hiçbir depoda yok",
         "tests": "'{what}' deniyor ama gerçek test çıktılarında {n} geçen test görünmüyor",
+        "stale-tests": ("'{what}' deniyor ama geçen son test koşusundan sonra kod değişti ({file}) ve o zamandan beri "
+                        "geçen bir test koşusu yok; testleri yeniden koş ya da yeniden koşmadığını söyle"),
         "no-tools": "bu turda hiçbir araç çalışmadı ama mesaj yeni iş yapıldığını söylüyor",
         "commit-claim": ("mesaj commit yapıldığını söylüyor ('{what}') ama bu turda commit çalışmadı ve commit "
                          "kimliği verilmemiş"),
@@ -123,7 +130,8 @@ TEXT = {
                   "npm": "npm tokenı", "kaggle": "Kaggle anahtarı", "private": "özel anahtar",
                   "file": "gizli bilgi dosyası"},
         "problems": {"path": "diskte olmayan dosya", "commit": "bilinmeyen commit",
-                     "tests": "çıktıda görünmeyen test sayısı", "no-tools": "araçsız iş iddiası",
+                     "tests": "çıktıda görünmeyen test sayısı",
+                     "stale-tests": "kod değiştikten sonra koşulmamış test", "no-tools": "araçsız iş iddiası",
                      "commit-claim": "çalışmayan commit iddiası"},
         "r_head": "COL raporu, son {days} gün",
         "r_empty": "Son {days} günde kayıt yok.",

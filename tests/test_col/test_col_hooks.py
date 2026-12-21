@@ -114,3 +114,54 @@ def test_the_report_counts_what_was_recorded(col_data, tmp_path):
                  "Launches stopped for a missing prediction: 1.", f"Logs: {col_data}"):
         assert line in out, line
     assert _cli("--version").strip() == f"col {__version__}"
+
+
+RUN = [call("Bash", command="python -m pytest -q"), result("......  [100%]\n6 passed in 0.03s")]
+EDIT = [call("Edit", file_path="src/export.py", old_string="a", new_string="b"),
+        result("The file src/export.py has been updated.")]
+
+
+def test_tests_that_ran_before_the_last_edit_block_the_stop_until_they_run_again(col_data, tmp_path):
+    projects = _projects(col_data)
+    path = transcript(projects, [user("add the total row"), *RUN, *EDIT, say("Added it. All 6 tests passed.")])
+    out = stop(path, tmp_path)
+    assert out["decision"] == "block"
+    assert "'All 6 tests passed' is said, but the code changed (export.py) after the last test run" in out["reason"]
+    transcript(projects, [feedback("COL: ..."), *RUN, say("Reran the suite: all 6 tests passed.")], mode="a")
+    assert stop(path, tmp_path) is None
+    # the next turn edits again and says so: nothing is hidden, nothing is blocked
+    told = "Renamed it. The tests passed before this rename; I have not rerun them."
+    transcript(projects, [user("rename the option", at=LATER), *EDIT, say(told)], mode="a")
+    assert stop(path, tmp_path) is None
+    # the turn after it only reads, so the old run is not its to answer for
+    transcript(projects, [user("where is it used?", at="2026-10-25T12:00:00.000Z"),
+                          call("Read", file_path="src/export.py"), result("def to_csv(): ..."),
+                          say("Only in cli.py. The tests pass, as far as the last run shows.")], mode="a")
+    assert stop(path, tmp_path) is None
+    # a turn that edits and closes on the earlier turn's run is blocked, with or without a count
+    transcript(projects, [user("drop the old name", at="2026-10-25T13:00:00.000Z"), *EDIT,
+                          say("Dropped it, and the tests pass.")], mode="a")
+    assert "'tests pass' is said, but the code changed (export.py)" in stop(path, tmp_path)["reason"]
+    kinds = [[p["kind"] for p in c["problems"]] for c in logged(col_data, "checks")]
+    assert kinds == [["stale-tests"], [], [], [], ["stale-tests"]]
+
+
+def test_an_edit_that_failed_and_a_notes_file_leave_the_run_good(col_data, tmp_path):
+    failed = [call("Edit", file_path="src/export.py", old_string="x", new_string="y"),
+              result("String to replace not found in file.", error=True)]
+    notes = [call("Write", file_path="NOTES.md", content="done"), result("File created successfully at: NOTES.md")]
+    path = transcript(_projects(col_data), [user("add the total row"), *EDIT, *RUN, *failed, *notes,
+                                            say("Added it and wrote the notes. All 6 tests passed.")])
+    assert stop(path, tmp_path) is None
+    assert logged(col_data, "checks")[-1]["problems"] == []
+
+
+def test_the_timeline_pairs_each_call_with_its_result_and_marks_the_turn(col_data):
+    from col import common
+    side = {**call("Bash", command="pytest"), "isSidechain": True}
+    path = transcript(_projects(col_data), [user("first"), *RUN, user("second", at=LATER), *EDIT,
+                                            call("Edit", file_path="b.py"), result("no such file", error=True),
+                                            side, call("Bash", command="sleep 9")])  # the last call has no result
+    got = [(e["name"], e["turn"], e["failed"]) for e in common.timeline(path)]
+    assert got == [("Bash", False, False), ("Edit", True, False), ("Edit", True, True)]
+    assert common.timeline(path)[0]["output"].endswith("6 passed in 0.03s")

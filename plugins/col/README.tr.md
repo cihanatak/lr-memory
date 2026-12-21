@@ -16,6 +16,7 @@ COL o dış işareti getirir. Denetlenebilecek her şeyi, gerçekten çalışan 
    - Andığı commit var olmalı.
    - Verdiği dosya diskte olmalı.
    - Söylediği test sayısı oturumdaki gerçek test çıktısında geçmeli.
+   - Geçiyor dediği testler, turdaki son kod değişikliğinden sonra koşmuş olmalı.
    - "Tamam, düzelttim" için turda bir aracın çalışmış olması gerekir; "commit'lendi" için de bir commit komutu ya da commit kimliği.
 
    Yanlış bir iddia durmayı engeller ve desteklenmeyenleri sıralar. Claude ya kanıtı gösterir ya da iddiayı geri alır. COL bir turda en çok iki kez engeller, yani bir oturumu asla kapana kıstırmaz.
@@ -104,6 +105,12 @@ Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
   - "Ran N tests … OK" (unittest).
 
   Yalanlanan, geri alınan ya da soru olarak sorulan bir sayı iddia sayılmaz.
+- **Kod değişmeden önce koşmuş testler:** sayılı ya da sayısız, testlerin geçtiğini söyleyen iddialar ("all 12 tests passed", "the tests pass", "the suite is green", "testler geçiyor"). COL oturumdaki araç çağrılarını sırayla okur. Bu turdaki bir kod değişikliği geçen son test koşusundan sonra geliyorsa ve o zamandan beri geçen bir koşu yoksa iddiayı işaretler.
+  - Kod değişikliği, projedeki bir dosyanın başarılı bir `Edit`, `Write`, `MultiEdit` ya da `NotebookEdit` ile değişmesidir. `sed -i`, `git apply`, `git restore`, `git checkout --`, `git reset --hard` ve `git stash pop` da öyle sayılır.
+  - Kod değişikliği sayılmayanlar: not ve belge dosyaları (`.md`, `.txt`, `.rst`), proje dışındaki bir dosya ve başarısız olan bir düzenleme.
+  - Test koşusu komutundan tanınır (pytest, unittest, vitest, jest, mocha, rspec, `go test`, `cargo test`, `dotnet test`, `npm test`, `node --test`, make ya da gradle test görevi) ya da çıktısındaki geçti özetinden.
+  - Koşunun eski olduğunu söyleyen mesaj işaretlenmez: "yeniden koşmadım", "son değişiklikten önce geçiyordu".
+  - Denetlenmeyenler: oturumda hiç test koşmamışken sayısız söylenen "testler geçiyor" ve değişiklikten sonraki koşunun değişen dosyayı okuyup okumadığı.
 - **Arkasında iş olmayan iddia:** turda hiçbir araç çalışmamışken "tamam" diye başlayıp yeni bir iş yapıldığını söyleyen mesaj. Hiçbir commit çalışmamış ve commit kimliği verilmemişken "commit'lendi" demek de buna girer. Mesaj işin daha önce yapıldığını söylüyorsa ikisi de işaretlenmez.
 - **Geri alınamayan adımlar:**
   - `git push` (`--dry-run` hariç), `git reset --hard`, `git clean -f`;

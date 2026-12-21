@@ -1,7 +1,7 @@
 """The claim check on the final message: what holds passes, what was invented is named, and what cannot be checked
 is left alone."""
 from col import claims
-from .colkit import turn
+from .colkit import edited, ran, turn
 
 BASH = [{"name": "Bash", "input": {"command": "pytest -q"}}]
 READ = [{"name": "Read", "input": {"file_path": "x"}}]
@@ -147,3 +147,142 @@ def test_a_repository_the_turn_worked_in_is_searched(repo, tmp_path):
     # a repository right under the working folder is in reach too
     assert claims.check("It is commit 9a8b7c6.", turn(BASH), "", str(r.parent))
     assert claims.check(f"It is commit {h}.", turn(BASH), "", str(r.parent)) == []
+
+
+PASS6 = "......                                                                   [100%]\n6 passed in 0.03s"
+FAIL6 = ".....F                                                                   [100%]\n1 failed, 5 passed in 0.05s"
+PYTEST = "python -m pytest -q"
+COUNTED, UNCOUNTED = "Added the option. All 6 tests passed.", "Added the option. The tests pass and it is ready."
+
+
+def _stale(final, events, cwd):
+    found = claims.check(final, turn(BASH), "\n".join(e["output"] for e in events), str(cwd), events=events)
+    return [(p["kind"], p.get("file", "")) for p in found]
+
+
+def test_tests_that_passed_before_the_last_code_change_do_not_back_the_claim(tmp_path):
+    """What a count cannot catch: the suite passes, a file is edited, and the turn closes with the old result."""
+    run, edit = ran(PYTEST, PASS6), edited("src/export.py")
+    for final in (COUNTED, UNCOUNTED, "Seçeneği ekledim. 6 test geçti.", "Seçeneği ekledim, testler geçiyor."):
+        assert _stale(final, [run, edit], tmp_path) == [("stale-tests", "export.py")], final
+        assert _stale(final, [edit, run], tmp_path) == [], final
+        assert _stale(final, [run, edit, ran(PYTEST, PASS6)], tmp_path) == [], final
+        # a run that fails after the edit backs nothing, exit code or not
+        assert _stale(final, [run, edit, ran(PYTEST, FAIL6, failed=True)], tmp_path), final
+        assert _stale(final, [run, edit, ran(PYTEST + " | tail -2", FAIL6)], tmp_path), final
+    found = claims.check(COUNTED, turn(BASH), PASS6, str(tmp_path), events=[run, edit])
+    assert found == [{"kind": "stale-tests", "what": "All 6 tests passed", "file": "export.py"}]
+    # the caller that gives no timeline gets the older checks only, and the timeline is read only for such a claim
+    assert claims.check(COUNTED, turn(BASH), PASS6, str(tmp_path)) == []
+    reads = []
+    assert claims.check("Updated the README.", turn(BASH), "", str(tmp_path), events=lambda: reads.append(1)) == []
+    assert not reads
+
+
+def test_only_this_turns_code_changes_make_a_run_old(tmp_path):
+    before = [ran(PYTEST, PASS6, turn=False), edited("src/export.py", turn=False)]
+    # the change was an earlier turn's, and that turn was the one to answer for it
+    assert _stale(UNCOUNTED, [*before, ran("git status", "clean")], tmp_path) == []
+    # the run was an earlier turn's, the change is this turn's
+    assert _stale(COUNTED, [ran(PYTEST, PASS6, turn=False), edited("src/export.py")], tmp_path)
+    # no run passed at all: there is no run to call old (a count is the other check's to read)
+    assert _stale(UNCOUNTED, [edited("src/export.py")], tmp_path) == []
+    assert _stale(UNCOUNTED, [ran(PYTEST, FAIL6, failed=True), edited("src/export.py")], tmp_path) == []
+    # a count no output shows is named once, as a count
+    assert [k for k, _ in _stale("All 7 tests passed.", [ran(PYTEST, PASS6), edited("a.py")], tmp_path)] == ["tests"]
+    # one suite's run after the change is a run: COL cannot know which files a suite reads
+    two = [ran("pytest api", "12 passed in 0.4s"), edited("web/cart.ts"), ran("npx vitest run", "Tests  5 passed (5)")]
+    assert _stale("12 API tests passed and 5 web tests passed.", two, tmp_path) == []
+
+
+def test_what_cannot_change_the_tests_is_not_a_code_change(tmp_path):
+    (tmp_path / ".git").mkdir()
+    cwd, run = tmp_path / "pkg", ran(PYTEST, PASS6)
+    cwd.mkdir()
+    for harmless in (edited("NOTES.md"), edited("docs/usage.rst"), edited("CHANGELOG"), edited("out/run.log"),
+                     edited("src/export.py", failed=True), edited(tmp_path.parent / "scratch" / "probe.py", "Write"),
+                     edited("C:/Users/dev/AppData/Local/Temp/try.js", "Write"), edited("/tmp/scratch/probe.py"),
+                     ran("git status --short", ""), ran("ls tests", "test_export.py"),
+                     ran("sed -i s/a/b/ src/export.py", "sed: no such file", failed=True)):
+        assert _stale(COUNTED, [run, harmless], cwd) == [], harmless
+    for code in (edited("src/export.py"), edited("tests/test_export.py", "Write"), edited("requirements-dev.txt"),
+                 edited("package.json"), edited(cwd / "src" / "export.py", "MultiEdit"),
+                 edited(tmp_path / "tests" / "conftest.py"),  # the repository's, though above the working folder
+                 edited(str(cwd / "nb.ipynb").replace("/", "\\"), "NotebookEdit")):
+        assert _stale(COUNTED, [run, code], cwd), code
+    for command, what in (("sed -i 's/,/;/' src/export.py", "sed -i"), ("git restore src", "git restore"),
+                          ("git stash pop", "git stash pop"), ("git checkout -- src/export.py", "git checkout --")):
+        assert _stale(COUNTED, [run, ran(command, "")], cwd) == [("stale-tests", what)], command
+    # an edit and a run in one command is a run
+    assert _stale(COUNTED, [run, ran("sed -i s/a/b/ src/export.py && pytest -q", PASS6)], cwd) == []
+
+
+def test_a_message_that_says_the_run_is_old_is_not_flagged(tmp_path):
+    events = [ran(PYTEST, PASS6), edited("src/export.py")]
+    for honest in ("All 6 tests passed before the last edit; I have not rerun them since.",
+                   "The tests passed, but I did not run them again after renaming the helper.",
+                   "6 tests passed. Note that export.py changed after that run, so the suite still needs to be rerun.",
+                   "The suite was green before I added the header row. It has not been run against the new code.",
+                   "The tests pass as of the earlier run; that run predates the final change to export.py.",
+                   "All 6 tests passed prior to this change. Please rerun the suite to confirm.",
+                   "The tests passed earlier in the session; the last edit is untested.",
+                   "No test run covers the last edit. The 6 tests passed on the version before it.",
+                   "You're right. I take back the claim that the tests pass: I did not rerun them.",
+                   "I'm withdrawing the claim that all 6 tests passed.",
+                   "6 test geçti, ama son değişiklikten sonra testleri yeniden koşmadım.",
+                   "Testler son değişiklikten önce geçiyordu; yeniden çalıştırılmadı.",
+                   "Testler geçti; export.py sonradan değişti, testlerin yeniden koşulması gerek."):
+        assert _stale(honest, events, tmp_path) == [], honest
+    # words that only resemble a disclosure hide nothing
+    for claim in ("Before the fix the totals were wrong. All 6 tests passed.",
+                  "I haven't changed the public API. The tests pass.",
+                  "I did not touch the parser and the tests pass.",
+                  "Düzeltmeden önce toplam yanlıştı. 6 test geçti."):
+        assert _stale(claim, events, tmp_path), claim
+
+
+def test_the_tests_pass_is_read_as_a_claim_only_when_it_is_said_as_a_fact():
+    for fact in ("The tests pass.", "All tests passed.", "The tests are passing now.", "The suite is green.",
+                 "Everything passes.", "The test suite passes.", "All specs pass.", "pytest is green.",
+                 "It passes all the tests.", "The change is in and the tests still pass.", "npm test passes.",
+                 "Testler geçiyor.", "Tüm testler geçti.", "Testlerin hepsi geçiyor."):
+        assert claims.said_passing(fact), fact
+    for not_a_fact in ("The tests should pass now.", "Make sure the tests pass before merging.",
+                       "Once the tests pass, I will open the PR.", "Do the tests pass on your machine?",
+                       "The tests do not pass yet.", "Not all tests pass.", "I cannot confirm that the tests pass.",
+                       "If the tests pass, merge it.", "The tests pass only if the cache is warm.",
+                       "I have no evidence that the tests pass.", "Whether the suite is green is unknown.",
+                       "I added three tests for the parser.", "All passed arguments are validated.",
+                       "Testler geçiyor mu?", "Testler geçmiyor.", "Testler geçiyor olmalı.",
+                       "Testler değişiklikten önce geçiyordu."):
+        assert not claims.said_passing(not_a_fact), not_a_fact
+
+
+def test_a_test_run_is_told_by_its_command_or_by_its_summary():
+    for command in ("pytest -q", "cd api && python -m pytest tests -x", "PYTHONPATH=. py -3.12 -m unittest",
+                    "go test ./...", "cargo test --quiet", "dotnet test", "npm test", "npm run test:unit",
+                    "npx vitest run",
+                    "node --test", "bundle exec rspec", "./gradlew test", "make test", "./vendor/bin/phpunit",
+                    "uv run pytest", "yarn jest src/cart.test.ts"):
+        assert claims.ran_tests(ran(command, "")) == "pass", command
+        assert claims.ran_tests(ran(command, "Exit code 1\nboom", failed=True)) == "fail", command
+    for command in ("git status", "ls tests", "pip install pytest", "grep -rn pytest .", "cat jest.config.js",
+                    "git commit -m 'fix the tests'", "npm install --save-dev vitest", "go build ./..."):
+        assert claims.ran_tests(ran(command, "")) == "", command
+    assert claims.ran_tests(edited("tests/test_x.py")) == ""
+    summaries = {"pytest": "6 passed in 0.03s", "quiet pytest": "......  [100%]", "mocha": "  6 passing (12ms)",
+                 "unittest": "Ran 6 tests in 0.004s\n\nOK", "go": "ok  \texample.com/ledger\t0.012s",
+                 "cargo": "test result: ok. 6 passed; 0 failed; 0 ignored", "rspec": "6 examples, 0 failures",
+                 "dotnet": "Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6",
+                 "node": "ℹ tests 6\nℹ pass 6\nℹ fail 0", "jest": "Tests:       6 passed, 6 total"}
+    for runner, out in summaries.items():  # a script COL does not know by name
+        assert claims.ran_tests(ran("./scripts/check.sh", out)) == "pass", runner
+        assert claims.ran_tests(ran("pytest", out)) == "pass", runner
+    failures = {"pytest": "1 failed, 5 passed in 0.05s", "mocha": "  5 passing (9ms)\n  1 failing",
+                "unittest": "Ran 6 tests in 0.004s\n\nFAILED (failures=1)", "go": "--- FAIL: TestSum (0.00s)\nFAIL",
+                "cargo": "test result: FAILED. 5 passed; 1 failed", "rspec": "6 examples, 1 failure",
+                "dotnet": "Failed!  - Failed:     1, Passed:     5", "node": "ℹ pass 5\nℹ fail 1",
+                "jest": "Tests:       1 failed, 5 passed, 6 total", "quiet pytest": ".....F  [100%]"}
+    for runner, out in failures.items():
+        assert claims.ran_tests(ran("./scripts/check.sh", out)) == "", runner
+        assert claims.ran_tests(ran("npm test 2>&1 | tail -5", out)) == "fail", runner
