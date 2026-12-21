@@ -192,6 +192,12 @@ flowchart LR
 
 Yani refleks ucuz ve burada zarar vermedi, ama bu deney düzeni işe yaradığını göstermiyor. Sonnet'te %8 daha fazla token harcadı. `COL_INQUIRY=off` onu kapatır.
 
+**0.2.4'ün eskimiş test kuralı, kuru kontrolde.** Model çalışmadı: Stop kancası sentetik kayıtları bir kez 0.2.3, bir kez 0.2.4 ile okudu.
+- **Kuralın yazıldığı durumlar.** Elle etiketlenmiş 12 kayıt. 0.2.3 bunların 9'unda, 0.2.4 11'inde istenen cevabı verdi. Hâlâ kaçan tek durum, hiç test koşmamışken sayısız söylenen "the tests pass".
+- **Görmediği durumlar.** Denetim kendisine gösterilmeyen bir alt ajan 16 kayıt daha yazdı: on test koşucusu, İngilizce ve Türkçe. Son düzenlemesinden eski bir koşuyla kapanan 4 turun 0.2.3 hiçbirini, 0.2.4 3'ünü engelledi. Öteki 12 kaydın hiçbirini iki sürüm de engellemedi: 4'ünde koşu düzenlemeden sonraydı, 4'ü koşunun eski olduğunu söylüyordu, 4'ünde koşudan sonra yalnız bir not dosyası, proje dışı bir dosya ya da başarısız bir düzenleme vardı.
+- **Kaçan tek kayıt** "3 testin 3'ü de geçiyor" diyordu; COL bunu sayı olarak okumuyordu. Artık okuyor. Bu düzeltme sonuç görüldükten sonra yapıldı, yani arkasında görülmemiş bir kayıt yok.
+- Bu, kancanın verilen bir kayda ne cevap verdiğini gösterir. Bir modelin turu ne sıklıkla böyle kapattığını ya da engelden sonra ne yaptığını göstermez.
+
 **COL'un ayrıldığı ajan çalışma ortamı LR'de:**
 - **İddia kontrolü.** İlk gününde verdiği ilk üç uyarının üçü de yanlış alarmdı. Sonra 348 biten turu okudu ve 8'inde sorun buldu. Cevabı bir yargı bildiren engellemelerden 1'i doğru, 1'i yanlış çıktı; 3 cevap belirsizdi. Kırmızı takım denemelerinde LR'nin kontrolü konan her sahte iddiayı yakaladı: üç kez 120'de 120, sonra 21'de 21 ve 100'de 100.
 - **Defter.** 100 öngörü ve 57 sonuç tuttu. Sonuçlardan 16'sı tuttu, 31'i tutmadı, 10'u karşılaştırılamadı. 57 sonucun 46'sı gerçek araç çıktısında geçen bir sayı verdi. 12 başlatma, öngörü yazılana kadar durduruldu.

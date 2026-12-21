@@ -190,6 +190,12 @@ flowchart LR
 
 So the reflex is cheap and did no harm here, but this bench does not show that it helps. On Sonnet it cost 8% more tokens. `COL_INQUIRY=off` turns it off.
 
+**The stale-test rule of 0.2.4, on a dry control.** No model ran: the Stop hook read synthetic transcripts, once with 0.2.3 and once with 0.2.4.
+- **The cases it was written for.** 12 hand-labelled transcripts. 0.2.3 gave the wanted answer on 9, 0.2.4 on 11. The one still missed is "the tests pass" with no count when no test ran at all.
+- **Cases it had not seen.** A sub-agent that was not shown the check wrote 16 more: ten test runners, English and Turkish. Of 4 turns that closed on a run older than their last edit, 0.2.3 blocked 0 and 0.2.4 blocked 3. Of the 12 others, neither blocked any: 4 with a run after the edit, 4 that said the run was old, and 4 where only a notes file, a file outside the project or a failed edit came after the run.
+- **The one it missed** said "3 testin 3'ü de geçiyor", which COL did not read as a count. It reads it now. That fix came after the result, so no unseen case stands behind it.
+- This shows what the hook answers to a given transcript. It does not show how often a model closes a turn this way, or what it does after the block.
+
 **In LR, the agent runtime COL was cut out of:**
 - **Claim check.** Its first three warnings, on its first day, were all false alarms. Later it read 348 finished turns and flagged 8. Of the blocks whose answers named a verdict, 1 was right and 1 was wrong; 3 answers were unclear. In red-team runs, LR's check caught every planted false claim: 120 of 120 three times, then 21 of 21 and 100 of 100.
 - **Ledger.** It held 100 predictions and 57 results. Of those results, 16 held, 31 missed and 10 could not be compared. 46 of the 57 gave a number that appears in real tool output. 12 launches were stopped until a prediction was written.

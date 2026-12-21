@@ -30,8 +30,8 @@ GONE_AFTER = re.compile(r"\b(?:yok|silindi|silinmiş|kaldırıldı|bulunamadı|b
 GONE_BEFORE = re.compile(r"\b(?:deleted|removed|dropped|deleting|removing|sildim|kaldırdım|silinen|kaldırılan)\b"
                          r"[^`\n]{0,20}$", re.I)
 TEST_CLAIM = re.compile(
-    r"\b(\d{1,5})\s+(?:yeni\s+)?test\w*\s+(?:geçti|geçiyor|geçer|başarılı)"
-    r"|\b\d{1,5}\s+test\w*\s+(\d{1,5})'\w+\s+(?:geçti|geçiyor|başarılı)"
+    r"\b(\d{1,5})\s+(?:yeni\s+)?test\w*\s+(?:(?:hepsi|tamamı|tümü)\s+)?(?:d[ea]\s+)?(?:geçti|geçiyor|geçer|başarılı)"
+    r"|\b\d{1,5}\s+test\w*\s+(\d{1,5})'\w+\s+(?:d[ea]\s+)?(?:geçti|geçiyor|başarılı)"
     r"|\b(\d{1,5})\s+(?:of|out of)\s+\d{1,5}\s+(?:tests?|specs?)\s+(?:passed|pass)"
     r"|\b(\d{1,5})(?:\s*/\s*\d{1,5})?\s+(?:new\s+|unit\s+|integration\s+|e2e\s+)?(?:tests?|specs?)\s+"
     r"(?:passed|pass|passing|are\s+passing|succeeded|green)\b"

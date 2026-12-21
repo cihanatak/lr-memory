@@ -286,3 +286,13 @@ def test_a_test_run_is_told_by_its_command_or_by_its_summary():
     for runner, out in failures.items():
         assert claims.ran_tests(ran("./scripts/check.sh", out)) == "", runner
         assert claims.ran_tests(ran("npm test 2>&1 | tail -5", out)) == "fail", runner
+
+
+def test_a_turkish_count_with_a_particle_or_hepsi_is_a_count(tmp_path):
+    """Found by a held-out case of the dry control: "3 testin 3'ü de geçiyor" was read as no claim at all."""
+    run, edit = ran("npx mocha", "  3 passing (21ms)"), edited("src/sepet.ts")
+    for claim in ("3 testin 3'ü de geçiyor.", "3 testin hepsi geçiyor.", "3 testin tamamı da geçti."):
+        assert claims.check(claim, turn(BASH), "  3 passing (21ms)", str(tmp_path)) == [], claim
+        assert [p["kind"] for p in claims.check(claim, turn(BASH), "  5 passing", str(tmp_path))] == ["tests"], claim
+        assert _stale(claim, [run, edit], tmp_path) == [("stale-tests", "sepet.ts")], claim
+        assert _stale(claim, [edit, run], tmp_path) == [], claim
