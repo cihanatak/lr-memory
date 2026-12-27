@@ -1,5 +1,5 @@
 {
-  "description": "COL: claims checked against what ran, a ledger of measurable predictions, a key scan before commits and pushes, and rival explanations asked for when a fix does not hold",
+  "description": "COL: claims checked against what ran, a question when nobody looked at a changed screen, a ledger of measurable predictions, a key scan before commits and pushes, and rival explanations asked for when a fix does not hold",
   "hooks": {
     "SessionStart": [
       {

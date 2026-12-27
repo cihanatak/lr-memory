@@ -47,7 +47,7 @@ Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı 
 
 `COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır; yalnız bir şey tutmadığında haberiniz olur. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
 
-COL ayrıca modelsiz ve tokensiz şunlara bakar: cevabın andığı commit var olmalı, dosya diskte olmalı, test sayısı gerçek test çıktısında geçmeli, geçiyor denen testler son kod değişikliğinden sonra koşmuş olmalı, hiçbir commit ya da push anahtar taşımamalı. [plugins/col](plugins/col/README.tr.md)
+COL ayrıca modelsiz ve tokensiz şunlara bakar: cevabın andığı commit var olmalı, dosya diskte olmalı, test sayısı gerçek test çıktısında geçmeli, geçiyor denen testler son kod değişikliğinden sonra koşmuş olmalı, değişen arayüze bakılmış olmalı (ya da cevap bakılmadığını söylemeli), hiçbir commit ya da push anahtar taşımamalı. [plugins/col](plugins/col/README.tr.md)
 
 ## LR Memory
 

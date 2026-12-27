@@ -52,8 +52,8 @@ Set `COL_REFUTE=on` and it runs by itself, in the background, after each longer 
 it only when something does not hold. It calls the model with your own login, so it is off until you ask for it.
 
 COL also checks, with no model and no tokens: a commit the answer names must exist, a file must be on disk, a test count
-must appear in real test output, tests called passing must have run after the last code change, and no commit or push
-carries a key. [plugins/col](plugins/col/README.md)
+must appear in real test output, tests called passing must have run after the last code change, an interface that changed
+must have been looked at (or the answer says that it was not), and no commit or push carries a key. [plugins/col](plugins/col/README.md)
 
 ## LR Memory
 

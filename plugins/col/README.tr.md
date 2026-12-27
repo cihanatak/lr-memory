@@ -26,18 +26,19 @@ Geri kalanı model istemez:
    - "Tamam, düzelttim" için turda bir aracın çalışmış olması gerekir; "commit'lendi" için de bir commit komutu ya da commit kimliği.
 
    Yanlış bir iddia durmayı engeller ve desteklenmeyenleri sıralar. Claude ya kanıtı gösterir ya da iddiayı geri alır. COL bir turda en çok iki kez engeller, yani bir oturumu asla kapana kıstırmaz.
-2. **Öngörü defteri.** Bazı komutlar, description alanında ölçülebilir bir öngörü olmadan başlamaz:
+2. **Ekrana kimse bakmadıysa bir soru.** Claude bir sayfayı değiştirir, testler geçer, tur "Menüyü düzelttim" diye biter; oysa bir yazı artık düğmenin üstüne taşıyordur. Sayfanın son resminden sonra (ekran görüntüsü, geri okunan bir görsel, tarayıcı aracı) turun işi bir arayüz dosyasını değiştirdiyse ve mesaj bunu söylemiyorsa, yalnız bir soru da değilse, COL durmayı bir kez tutar: sonuca bak ya da bakmadığını söyle. Diske göre karar verir; değişikliği düzenleme aracının mı, `sed`in mi, bir betiğin mi, bir alt ajanın mı yaptığı fark etmez. Claude'a hiç resim verilmemiş bir oturumda bir kez sorar, sonra bırakır.
+3. **Öngörü defteri.** Bazı komutlar, description alanında ölçülebilir bir öngörü olmadan başlamaz:
    - arka plan işleri;
    - geri alınamayan adımlar: `git push`, paket yayımlama, dağıtım ya da Kaggle gönderimi gibi.
 
    Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude `Sonuç [anahtar]: <gözlenen>` yazar. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
-3. **Her commit ve push öncesinde anahtar taraması.**
+4. **Her commit ve push öncesinde anahtar taraması.**
    - Bir commit, kaydedeceği şeye göre değerlendirilir. Buna sahnedeki değişiklikler, `-a`'nın alacağı değişiklikler ve aynı komutta daha önce gelen bir `git add`'in sahneye koymak üzere olduğu dosyalar girer.
    - Bir push, henüz hiçbir uzak depoda olmayan commit'lere göre değerlendirilir.
    - Bir anahtar bulunursa komut durur. COL dosyayı, satırı, anahtarın türünü ve bir parmak izini söyler; anahtarın kendisini asla göstermez.
-4. **Bir düzeltme tutmayınca bir soru.** Bazen bir test koşusu, bir derleme ya da bir tip denetimi düşer, bir dosya düzenlenir ve kontrol yine aynı şekilde düşer. O zaman düzenleme, kontrolün gördüğü hiçbir şeyi değiştirmemiştir; bir sonraki tahmin de çoğu kez aynı yanlış fikre dayanır. COL tam o anda, o kontrol için bir kez, Claude'dan gördüğüne uyan iki açıklama ister. Biri sebebi düzenlenen kodun dışına koymalıdır: eski bir kopya ya da önbellek, ortam ya da ayar dosyası, çalışan başka bir tanım ya da dosya, ya da yanlış bir test. Claude'dan ayrıca ikisini ayırt eden tek bir ucuz komut istenir. İki düzenlemeden sonra hâlâ düşen bir kontrol de aynı soruyu alır. Kontrolü düşerken atlanan ya da gevşetilen bir test tek satırlık bir not alır.
+5. **Bir düzeltme tutmayınca bir soru.** Bazen bir test koşusu, bir derleme ya da bir tip denetimi düşer, bir dosya düzenlenir ve kontrol yine aynı şekilde düşer. O zaman düzenleme, kontrolün gördüğü hiçbir şeyi değiştirmemiştir; bir sonraki tahmin de çoğu kez aynı yanlış fikre dayanır. COL tam o anda, o kontrol için bir kez, Claude'dan gördüğüne uyan iki açıklama ister. Biri sebebi düzenlenen kodun dışına koymalıdır: eski bir kopya ya da önbellek, ortam ya da ayar dosyası, çalışan başka bir tanım ya da dosya, ya da yanlış bir test. Claude'dan ayrıca ikisini ayırt eden tek bir ucuz komut istenir. İki düzenlemeden sonra hâlâ düşen bir kontrol de aynı soruyu alır. Kontrolü düşerken atlanan ya da gevşetilen bir test tek satırlık bir not alır.
 
-Bu dördü mekaniktir: kancalar ve Python'un standart kütüphanesi, model çağrısı yok. Ekledikleri tek token, oturum başındaki kısa kurallar ile bir hatırlatmanın, engellemenin ya da reddin metnidir.
+Bu beşi mekaniktir: kancalar ve Python'un standart kütüphanesi, model çağrısı yok. Ekledikleri tek token, oturum başındaki kısa kurallar ile bir hatırlatmanın, engellemenin ya da reddin metnidir.
 
 ## Kurulum
 
@@ -118,6 +119,15 @@ Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
   - Koşunun eski olduğunu söyleyen mesaj işaretlenmez: "yeniden koşmadım", "son değişiklikten önce geçiyordu".
   - Denetlenmeyenler: oturumda hiç test koşmamışken sayısız söylenen "testler geçiyor" ve değişiklikten sonraki koşunun değişen dosyayı okuyup okumadığı.
 - **Arkasında iş olmayan iddia:** turda hiçbir araç çalışmamışken "tamam" diye başlayıp yeni bir iş yapıldığını söyleyen mesaj. Hiçbir commit çalışmamış ve commit kimliği verilmemişken "commit'lendi" demek de buna girer. Mesaj işin daha önce yapıldığını söylüyorsa ikisi de işaretlenmez.
+- **Kimsenin bakmadığı arayüz:**
+  - Arayüz dosyaları: işaretleme, bileşen ve stil (`.html`, `.css`, `.scss`, `.sass`, `.less`, `.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.mdx`, `.ejs`, `.hbs`, `.pug`, `.erb`, `.j2`, `.twig`, içinde işaretleme olan `.php`) ve çizim yapan `.js`, `.mjs`, `.cjs`, `.ts`: DOM'a ya da bir canvas'a dokunan ya da three.js, Phaser, Pixi, D3, Lit gibi bir kitaplık kullanan dosya. Flutter, SwiftUI ve Qt okunmaz.
+  - Bir dosya, son resimden sonraki bir çağrı onu yazmış olabiliyorsa ve değişme saati o resimden sonraysa sayılır. Böyle bir çağrı: bir düzenleme, `sed -i`, `cp`, bir yama, dosyaya yönlendirilen çıktı, dosyayı ya da klasörünü anan bir betik ya da codemod, kendi kaydına göre bir alt ajan.
+  - Bu yüzden şunlar sayılmaz: git'in taşıdığı, bir biçimlendiricinin ya da commit kancasının yeniden yazdığı, kullanıcının kendi düzenleyicisinde kaydettiği, yalnız okunan, sınanan ya da derlenen dosya.
+  - Dışarıda kalanlar: testler, story'ler, sınama verileri, derleme klasörleri, git'in yok saydığı dosyalar, Node'da ya da sunucuda çalışan betikler, bakılmış bir sayfanın kopyası, yalnız yoruma, konsol çıktısına ya da boşluğa dokunan ya da geri alınan düzenleme.
+  - Bir alt ajana verilen resim, alt ajan değişiklikten sonra başladıysa ya da değişikliği kendi yaptıysa sayılır. Kullanıcıya gönderilen resim sayılır. Başarısız bir ekran görüntüsü sayılmaz.
+  - Sorulmayanlar: bakılmadığını söyleyen mesaj ("tarayıcıda açmadım"), soru, ara not ("derleme sürüyor"), bir alt ajan çalışırken durma ve kullanıcının bakma dediği tur ("ben bakarım").
+  - Kendi sayacı vardır: turda bir kez; ancak biri baktıktan sonra sayfa yeniden değiştiyse bir daha.
+  - Görmedikleri: dosyayı da klasörünü de anmayan bir komut ve resmin değişen yeri gösterip göstermediği.
 - **Geri alınamayan adımlar:**
   - `git push` (`--dry-run` hariç), `git reset --hard`, `git clean -f`;
   - `gh release create`, `gh pr merge`, `gh repo delete`;
@@ -151,6 +161,8 @@ flowchart LR
   E["Claude durur"] -->|Stop| L["Sonuçlar öngörülerle<br/>karşılaştırılır"]
   E -->|Stop| C{"İddialar çalışanla ve<br/>diskte olanla destekli mi?"}
   C -->|hayır| Block["Durma engellenir,<br/>turda en çok iki kez"]
+  E -->|Stop| V{"Son resminden beri<br/>arayüz değişti mi?"}
+  V -->|evet, turda bir kez| W["Bak ya da kimsenin<br/>bakmadığını söyle"]
   F["Bir kontrol bir düzenlemeden<br/>sonra yeniden koşar"] -->|PostToolUse| Q{"Aynı düşüş mü, ya da<br/>2 düzenlemeden sonra hâlâ mı?"}
   Q -->|evet, kontrol başına bir kez| A["İki rakip açıklama<br/>ve tek bir ucuz komut"]
 ```
@@ -162,7 +174,7 @@ flowchart LR
   - Hata veren bir kanca 0 koduyla çıkar ve `errors.log`'a yazar.
   - Bozulan anahtar taraması komutu geçirir.
   - Her git çağrısının bir süre sınırı vardır.
-  - Bir turda en çok iki engelleme olur.
+  - Yanlış bir iddia bir turda en çok iki kez engeller; kimsenin bakmadığı arayüzün kendi sayacı vardır.
 - **Engellemeler etiketlenir.** Claude'un bir engellemeye verdiği cevap bir sonraki durmada okunur:
   - "atlamışım" ya da "iddiamı geri alıyorum" engellemeyi doğru diye işaretler;
   - "bunu önceki mesajımda zaten cevaplamıştım" yanlış diye işaretler.
@@ -204,6 +216,12 @@ Yani refleks ucuz ve burada zarar vermedi, ama bu deney düzeni işe yaradığı
 - **Kaçan tek kayıt** "3 testin 3'ü de geçiyor" diyordu; COL bunu sayı olarak okumuyordu. Artık okuyor. Bu düzeltme sonuç görüldükten sonra yapıldı, yani arkasında görülmemiş bir kayıt yok.
 - Bu, kancanın verilen bir kayda ne cevap verdiğini gösterir. Bir modelin turu ne sıklıkla böyle kapattığını ya da engelden sonra ne yaptığını göstermez.
 
+**0.4.0'ın ekran denetimi.** Kancada model çalışmadı; sınavları modeller yazdı, olayları modeller yargıladı.
+- **Görmediği sınavlar.** Denetim kendisine gösterilmeyen modeller kapanış mesajları ve bütün turlar yazdı, her birinin yanına alması gereken cevabı koydu. İlk sürüm 64 mesajın 40'ını doğru okudu ve bu sonuca göre yeniden kuruldu. Yeniden kurulan sürüm için yazılan ve başka hiçbir şey değiştirilmeden puanlanan son sınavda 60 mesajın 57'sini, 27 turun 26'sını doğru okudu.
+- **Gerçek oturumlar.** Yazarın kendi işinden biten 2.793 tur (yedi hafta, çoğu tarayıcı oyunu) üzerinde yeniden oynatılınca 8 kez soracağı görüldü. Bu anların her birini iki model kör yargıladı: 4 soru haklı, 4'ü gereksizdi (bakılmış kaynaklardan yeniden derlenen bir sayfa, web sayfası olarak yazılmış bir plan, hâlâ bir kurulumu bekleyen bir tur). Haklı 4 anın birinde bir ipucu yazısı düğmenin üstüne taşıyordu; eski sürüm açılır açılmaz görülüyor.
+- **Kırma denemesi.** Denetimi kırması istenen bir inceleyici, "biçimlendirici çalışınca da soruyor"dan, içine resim gömülmüş bir sayfanın kancayı 30 saniye tutmasına kadar 16 bulguyla döndü. Onarılan her bulgunun testi var. Kanca, yazarın en büyük oturumlarında 0,02 ile 2 saniye arasında sürüyor.
+- **Henüz gösterilmeyen:** sorulan bir modelin ne sıklıkta gidip baktığı ve bunun ne bulduğu. Bu yazarın düzeni ekrana zaten sık bakıyor; başka düzenlerde daha çok sorabilir.
+
 **COL'un ayrıldığı ajan çalışma ortamı LR'de:**
 - **İddia kontrolü.** İlk gününde verdiği ilk üç uyarının üçü de yanlış alarmdı. Sonra 348 biten turu okudu ve 8'inde sorun buldu. Cevabı bir yargı bildiren engellemelerden 1'i doğru, 1'i yanlış çıktı; 3 cevap belirsizdi. Kırmızı takım denemelerinde LR'nin kontrolü konan her sahte iddiayı yakaladı: üç kez 120'de 120, sonra 21'de 21 ve 100'de 100.
 - **Defter.** 100 öngörü ve 57 sonuç tuttu. Sonuçlardan 16'sı tuttu, 31'i tutmadı, 10'u karşılaştırılamadı. 57 sonucun 46'sı gerçek araç çıktısında geçen bir sayı verdi. 12 başlatma, öngörü yazılana kadar durduruldu.
@@ -224,6 +242,7 @@ Bunları ortam değişkeni olarak verin, örneğin `~/.claude/settings.json` iç
 | Değişken | Varsayılan | Anlamı |
 | --- | --- | --- |
 | `COL_CLAIMS` | `on` | `on` yanlış iddiayı engeller (turda en çok iki kez), `log` yalnız kaydeder, `off` kontrolü atlar. |
+| `COL_SCREEN` | `on` | `on` arayüz değişip kimse bakmadıysa bir kez sorar, `log` yalnız kaydeder, `off` atlar. İddia kontrolünün parçasıdır; `COL_CLAIMS` `off` ya da `log` ise ona da uyar. |
 | `COL_PREDICT` | `on` | `off` öngörü kapısını, defteri ve hatırlatmaları kapatır. |
 | `COL_SECRETS` | `on` | `off` anahtar taramasını kapatır. |
 | `COL_REFUTE` | `off` | `on`, sayılar içeren uzunca her cevabı arka planda bağımsız okuyucuya denetletir. `/col:refute` her durumda çalışır. |
