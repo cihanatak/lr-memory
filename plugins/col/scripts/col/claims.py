@@ -49,7 +49,7 @@ DENIED_AFTER = re.compile(r"^[\s\"'`)*]*(?:\?|(?:is|was|were)\s+(?:not|false|wro
 # how runners print N passing tests: "6 passed" (pytest, vitest, jest, playwright, cargo), "6 passing" (mocha),
 # "pass 6" (node --test, TAP), "Passed: 6" (dotnet), "Ran 6 tests in 0.1s / OK" (unittest)
 PASSED = (r"(?<![\d.]){n} (?:passed|passing|pass)\b", r"\bpass(?:ed)?:?\s+{n}(?!\d)",
-          r"\bRan {n} tests? in [\d.]+s\s+OK\b")
+          r"\bRan {n} tests? in [\d.]+s\s+OK\b", r"(?<![\d./]){n}\s*/\s*{n}(?![\d/])")  # "109/109"
 # pytest -q with its summary line off prints only progress rows: "........ [ 54%]" then "...... [100%]". A true
 # "131 tests pass" (72 + 59 dots) was blocked because nothing printed "131 passed".
 PROGRESS = re.compile(r"^([.sxXFE]+)[ \t]*\[[ \t]*(\d+)%\][ \t\r]*$", re.M)
@@ -155,8 +155,24 @@ SHELL_EDIT = re.compile(r"\bsed\s+(?:-\w+\s+)*-i\b|\bgit\s+(?:apply|restore|rese
                         r"checkout\s+(?:\S+\s+)?--\s)|\bapply_patch\b")
 
 
+PART = re.compile(r"(?<![\d.])(\d{1,5}) passed\b")
+
+
+def in_parts(n: int, results: str) -> bool:
+    """A suite run in parts is claimed as its sum: "43 passed ... 54 passed ... 32 passed" is 129 tests."""
+    runs = [(m.start(), int(m.group(1))) for m in PART.finditer(results)]
+    for i, (at, total) in enumerate(runs):
+        for where, count in runs[i + 1:i + 12]:
+            if where - at > 2000:  # another command's output
+                break
+            at, total = where, total + count
+            if total == n:
+                return True
+    return False
+
+
 def tests_passed(n: str, results: str) -> bool:
-    if any(re.search(p.format(n=n), results, re.I) for p in PASSED):
+    if any(re.search(p.format(n=n), results, re.I) for p in PASSED) or in_parts(int(n), results):
         return True
     dots, clean = 0, True  # the rows of one run add up until the row that says 100%
     for m in PROGRESS.finditer(results):
@@ -246,6 +262,19 @@ def commit_claim(final: str) -> str:
     return ""
 
 
+# the sentence itself says the file is on another machine or still to come
+ELSEWHERE = re.compile(r"\bon (?:the|my|your|an?)? ?(?:other|second|remote|build) (?:machine|computer|server|pc|laptop|host)\b|"
+                       r"\b(?:not (?:yet )?(?:written|created)|does not exist yet|will be (?:written|created))\b|"
+                       r"henüz (?:yok|yazılmadı|oluşmadı)|\b(?:ikinci|öteki|öbür|diğer|uzak|o)\s+(?:bilgisayar|makine|sunucu)", re.I)
+
+
+def _sentence(text: str, a: int, b: int) -> str:
+    """The sentence around text[a:b]; a full stop inside the path does not end it."""
+    start = max((m.end() for m in re.finditer(r"[.!?]\s|\n", text[:a])), default=0)
+    end = re.search(r"[.!?](?:\s|$)|\n", text[b:])
+    return text[start:b + (end.start() if end else len(text) - b)]
+
+
 def cited_paths(final: str, cwd: str, memory: str, calls: list) -> dict:
     """Paths the message cites in backticks or as link targets: each with where it was found, or "" when it was not.
 
@@ -262,7 +291,8 @@ def cited_paths(final: str, cwd: str, memory: str, calls: list) -> dict:
                 or any(ch in raw for ch in "<>{}*…$")):
             continue
         if (GONE_AFTER.search(final[m.end(): m.end() + 45])
-                or GONE_BEFORE.search(final[max(0, m.start() - 40): m.start()])):
+                or GONE_BEFORE.search(final[max(0, m.start() - 40): m.start()])
+                or ELSEWHERE.search(_sentence(final, m.start(), m.end()))):
             continue
         path = _local(re.sub(r"(?::\d+(?:-\d+)?|#L?\d+(?:-L?\d+)?)$", "", raw).replace("%20", " "))
         if os.path.isabs(path) or re.match(r"^[A-Za-z]:[\\/]", path):

@@ -10,7 +10,13 @@
 
 An agent can end a turn with "Done, all 12 tests passed" when no test ran, name a commit that does not exist, or commit a key it was never meant to commit. Asking the model to check itself does not fix this. Without an outside signal, self-correction does not make answers more accurate (Huang et al., [arXiv 2310.01798](https://arxiv.org/abs/2310.01798)). Agents also rate their own chances far too high: "some agents that succeed only 22% of the time predict 77% success" (Kaddour et al., [arXiv 2602.06948](https://arxiv.org/abs/2602.06948)).
 
-COL brings the outside signal. It checks what can be checked against what ran and what exists:
+COL brings the outside signal.
+
+**0. An independent reader for the answer you are about to rely on.** `/col:refute` gives Claude's last answer to a second model that has not seen the conversation, with one tool: a search over the conversation's own record up to that answer. Its aim is to refute. In 24 answers from the author's own work, 11 held a sentence that misleads and COL's mechanical check had flagged none of them; the reader's objections were right 31 times out of 36. Corrected with them, the same 16 answers went from 16 misleading sentences to 7, read blind, and from 3 that change a decision to 0. [How it was measured, and its limits](../../bench/refute/README.md).
+
+With `COL_REFUTE=on` it runs by itself in the background, after each answer of 60 words and four numbers or more. An objection counts only when the row it cites is in the record and holds the words it quotes; then it wakes Claude, which checks it and writes you a short correction. It starts `claude -p` with your own login and spends your tokens, so it is off until you turn it on.
+
+The rest needs no model:
 
 1. **A claim check whenever Claude stops.** COL reads the last message and checks each claim it can:
    - A commit it names must exist.
@@ -31,7 +37,7 @@ COL brings the outside signal. It checks what can be checked against what ran an
    - A hit stops the command. COL names the file, the line, the kind of key and a fingerprint, but never shows the key itself.
 4. **A question when a fix does not hold.** Sometimes a test run, a build or a type check fails, a file is edited, and the check fails again the same way. Then the edit changed nothing the check sees, and the next guess is usually built on the same wrong idea. At that moment COL asks Claude, once for that check, for two explanations that both fit. One of them must put the cause outside the edited code: a stale copy or cache, the environment or a config file, another definition or file being run, or a wrong test. Claude is also asked for one cheap command that tells the two apart. A check that still fails after two edits gets the same question. A test that is skipped or loosened while its check fails gets a one-line note.
 
-All of this is mechanical: six hooks, one skill and Python's standard library. COL makes no model calls. The only tokens it adds are the short rules at session start and the text of a reminder, a block or a refusal.
+These four are mechanical: hooks and Python's standard library, no model calls. The only tokens they add are the short rules at session start and the text of a reminder, a block or a refusal.
 
 ## Install
 
@@ -52,7 +58,7 @@ Then restart Claude Code, since hooks are loaded when it starts. COL does not de
 
 ## Use
 
-COL needs nothing from you. This is what Claude sees when a claim does not hold. The text is taken from a real session:
+When you doubt an answer, or are about to act on one, type `/col:refute`. The rest works without being called, though it can stop a `git push` or a background job that has no written prediction (`COL_PREDICT=off` turns that off). This is what Claude sees when a claim does not hold. The text is taken from a real session:
 
 ```
 COL: these claims in your last message are not backed by what ran or what exists:
@@ -218,6 +224,9 @@ Set these as environment variables, for example under `"env"` in `~/.claude/sett
 | `COL_CLAIMS` | `on` | `on` blocks a false claim (at most twice a turn), `log` only records it, `off` skips the check. |
 | `COL_PREDICT` | `on` | `off` turns off the prediction gate, the ledger and the reminders. |
 | `COL_SECRETS` | `on` | `off` turns off the key scan. |
+| `COL_REFUTE` | `off` | `on` has the independent reader check each longer answer with numbers, in the background. `/col:refute` works either way. |
+| `COL_REFUTE_MODEL` | `sonnet` | The reader's model in the background check. |
+| `COL_CLAUDE` | `claude` on `PATH` | The `claude` command the background check starts; it must be signed in. |
 | `COL_INQUIRY` | `on` | `off` turns off the question after a fix that did not hold, and the note on a test made quiet. |
 | `COL_LANG` | auto | `en` or `tr`. Auto follows the language you write in; before your first message, the machine's. |
 | `COL_DATA` | `~/.claude/col` | Where the logs and the ledger are kept. |
@@ -230,13 +239,14 @@ Set these as environment variables, for example under `"env"` in `~/.claude/sett
 
 ## Privacy and removal
 
-Everything stays on your machine, in `~/.claude/col`:
+The independent reader sends the answer and the rows it looks up to the model, through your own Claude Code login, as any session does. Everything else stays on your machine, in `~/.claude/col`:
 - `checks.jsonl`: one line per finished turn.
 - `outcomes.jsonl`: how each block turned out.
 - `predictions.jsonl`: the ledger.
 - `gate.jsonl`: the refused launches. Command lines are logged with keys masked.
 - `secrets.jsonl`: kind, file, line and fingerprint, never a key.
 - `inquiry.jsonl`: each question asked, each test made quiet, and how the check ended. It keeps the check's tool and files and up to 200 characters of the failing test lines.
+- `refute.jsonl`: each background check: how many claims, which sentences did not hold (up to 240 characters each), the tokens.
 - `errors.log`.
 - `state/`: a small file per session, deleted after 30 days.
 

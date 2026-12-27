@@ -12,9 +12,9 @@ Living Runtime, Claude Code'a zekâ eklemeye çalışmaz. Var olan zekâyı daha
 
 ## Ne durumdalar
 
-2026-11-11 itibarıyla: **2** çalışıyor · **4** kısmen · **4** tutmuyor · **2** kullanılmıyor · **1** belirsiz.
+2026-12-27 itibarıyla: **1** çalışıyor · **5** kısmen · **4** tutmuyor · **2** kullanılmıyor · **1** belirsiz.
 
-Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 7 Kasım 2026 öncesi kayıt: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. 7 Kasım'dan beri 28 günlük açık/kapalı deney sürüyor; sayıları 5 Aralık'a kadar kapalı.
+Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 8. amaç Aralık 2026'da yeniden ölçüldü; ötekiler 7 Kasım 2026 öncesi kayıttan: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. Gerçek işte 28 günlük açık/kapalı deney 5 Aralık'ta 10 tam gün çiftiyle bitti; kolları ayırmaya yetmedi (p = 0,35), o büyüklükte bir etki aylar isterdi. Şimdiye kadar ölçülen farklar bu depodaki sınamalardan geliyor.
 
 Amaçların bir kısmı henüz tutmuyor; bu sayfa hangileri olduğunu yazar. Ölçümler yazarın kendi kaydında, tek okuyucuyla yapıldı; bir kıyaslama testi değildir.
 
@@ -34,7 +34,7 @@ Amaçların bir kısmı henüz tutmuyor; bu sayfa hangileri olduğunu yazar. Öl
 
 | # | Amaç | Durum | Ölçüt | Son ölçüm |
 | --- | --- | --- | --- | --- |
-| 8 | Yapılmamış iş "bitti" diye sunulmaz | ✓ çalışıyor | Tutmayan iddia: yakalanan ve operatöre ulaşan | 1.370 turda 15 yakalandı; operatörün 74 düzeltmesinin 1'i bu türden |
+| 8 | Yapılmamış iş "bitti" diye sunulmaz | ◐ kısmen | Biten cevaplarda, konuşmanın kendi kaydının doğrulamadığı cümleler | Mekanik denetim tek başına 24 cevapta hiç alarm vermedi; 11'inde yanıltan bir cümle vardı. Bağımsız okuyucuyla aynı 16 cevapta böyle cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi. |
 | 9 | Gerçekten ne istendiği anlaşılır, iş o yöne gider | ✕ tutmuyor | Yanlış anlama düzeltmesi | 74'ün 18'i; hakem 369 bakış, 13 geri çevirme, 1,79 milyon token; amaç kaçırmayı 7 örnekte 0 kez yakaladı |
 | 10 | Büyük adımdan önce öngörü, sonra karşılaştırma; yasak korunur | ◐ kısmen | Öngörü kaydı ve karşılaştırma, durdurulan yasak yazma | 820 öngörü kaydedildi; 371'i sayıyla karşılaştırıldı (146 tuttu, 225 tutmadı), 139'u karşılaştırılamadı, 310'unun sonucu yok; 6 yasak yazma durduruldu |
 

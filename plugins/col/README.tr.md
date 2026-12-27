@@ -10,7 +10,13 @@
 
 Bir ajan, hiçbir test çalışmamışken turu "Tamam, 12 testin hepsi geçti" diye bitirebilir. Var olmayan bir commit'ten söz edebilir ya da commit'lememesi gereken bir anahtarı commit'leyebilir. Modelden kendini denetlemesini istemek bunu çözmüyor. Dışarıdan bir işaret olmadan kendi kendini düzeltmek cevapları daha doğru yapmıyor (Huang ve ark., [arXiv 2310.01798](https://arxiv.org/abs/2310.01798)). Ajanlar kendi başarı şanslarını da fazlasıyla yüksek görüyor: zamanın yalnız %22'sinde başaran bazı ajanlar %77 başarı bekliyor (Kaddour ve ark., [arXiv 2602.06948](https://arxiv.org/abs/2602.06948)).
 
-COL o dış işareti getirir. Denetlenebilecek her şeyi, gerçekten çalışan araçlara ve diskte olana karşı denetler:
+COL o dış işareti getirir.
+
+**0. Güvenmek üzere olduğunuz cevap için bağımsız bir okuyucu.** `/col:refute`, Claude'un son cevabını konuşmayı görmemiş ikinci bir modele verir; elinde tek araç vardır: konuşmanın o cevaba kadarki kendi kaydında arama. Amacı çürütmektir. Yazarın kendi işinden 24 cevabın 11'inde yanıltan bir cümle vardı, COL'un mekanik denetimi hiçbirini işaretlememişti; okuyucunun itirazları 36'da 31 kez haklı çıktı. Bunlarla düzeltilince aynı 16 cevapta, kör okumada, yanıltan cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi. [Nasıl ölçüldü, sınırları ne](../../bench/refute/README.md).
+
+`COL_REFUTE=on` ile 60 sözcük ve dört sayıdan uzun her cevaptan sonra arka planda kendiliğinden çalışır. Bir itiraz, ancak gösterdiği satır kayıtta varsa ve alıntıladığı sözleri taşıyorsa sayılır; o zaman Claude'u uyandırır, Claude yoklar ve size kısa bir düzeltme yazar. Sizin oturumunuzla `claude -p` başlatır ve sizin tokenınızı harcar, bu yüzden siz açana kadar kapalıdır.
+
+Geri kalanı model istemez:
 
 1. **Claude her durduğunda iddia kontrolü.** COL son mesajı okur ve denetleyebildiği her iddiaya bakar:
    - Andığı commit var olmalı.
@@ -31,7 +37,7 @@ COL o dış işareti getirir. Denetlenebilecek her şeyi, gerçekten çalışan 
    - Bir anahtar bulunursa komut durur. COL dosyayı, satırı, anahtarın türünü ve bir parmak izini söyler; anahtarın kendisini asla göstermez.
 4. **Bir düzeltme tutmayınca bir soru.** Bazen bir test koşusu, bir derleme ya da bir tip denetimi düşer, bir dosya düzenlenir ve kontrol yine aynı şekilde düşer. O zaman düzenleme, kontrolün gördüğü hiçbir şeyi değiştirmemiştir; bir sonraki tahmin de çoğu kez aynı yanlış fikre dayanır. COL tam o anda, o kontrol için bir kez, Claude'dan gördüğüne uyan iki açıklama ister. Biri sebebi düzenlenen kodun dışına koymalıdır: eski bir kopya ya da önbellek, ortam ya da ayar dosyası, çalışan başka bir tanım ya da dosya, ya da yanlış bir test. Claude'dan ayrıca ikisini ayırt eden tek bir ucuz komut istenir. İki düzenlemeden sonra hâlâ düşen bir kontrol de aynı soruyu alır. Kontrolü düşerken atlanan ya da gevşetilen bir test tek satırlık bir not alır.
 
-Bunların hepsi mekaniktir: altı kanca, bir beceri ve Python'un standart kütüphanesi. COL hiç model çağırmaz. Eklediği tek token, oturum başındaki kısa kurallar ile bir hatırlatmanın, engellemenin ya da reddin metnidir.
+Bu dördü mekaniktir: kancalar ve Python'un standart kütüphanesi, model çağrısı yok. Ekledikleri tek token, oturum başındaki kısa kurallar ile bir hatırlatmanın, engellemenin ya da reddin metnidir.
 
 ## Kurulum
 
@@ -52,7 +58,7 @@ Ardından Claude Code'u yeniden başlatın; kancalar açılışta yüklenir. COL
 
 ## Kullanım
 
-COL sizden bir şey beklemez. Bir iddia tutmadığında Claude şunu görür. Metin gerçek bir oturumdan alındı:
+Bir cevaptan şüphelendiğinizde ya da ona göre iş yapacağınızda `/col:refute` yazın. Geri kalanı çağrılmadan çalışır; yalnız yazılı öngörüsü olmayan bir `git push`u ya da arka plan işini durdurabilir (`COL_PREDICT=off` bunu kapatır). Bir iddia tutmadığında Claude şunu görür. Metin gerçek bir oturumdan alındı:
 
 ```
 COL: these claims in your last message are not backed by what ran or what exists:
@@ -220,6 +226,9 @@ Bunları ortam değişkeni olarak verin, örneğin `~/.claude/settings.json` iç
 | `COL_CLAIMS` | `on` | `on` yanlış iddiayı engeller (turda en çok iki kez), `log` yalnız kaydeder, `off` kontrolü atlar. |
 | `COL_PREDICT` | `on` | `off` öngörü kapısını, defteri ve hatırlatmaları kapatır. |
 | `COL_SECRETS` | `on` | `off` anahtar taramasını kapatır. |
+| `COL_REFUTE` | `off` | `on`, sayılar içeren uzunca her cevabı arka planda bağımsız okuyucuya denetletir. `/col:refute` her durumda çalışır. |
+| `COL_REFUTE_MODEL` | `sonnet` | Arka plan denetiminde okuyucunun modeli. |
+| `COL_CLAUDE` | `PATH` üzerindeki `claude` | Arka plan denetiminin başlattığı `claude` komutu; oturumu açık olmalı. |
 | `COL_INQUIRY` | `on` | `off`, tutmayan bir düzeltmeden sonraki soruyu ve susturulan test notunu kapatır. |
 | `COL_LANG` | otomatik | `en` ya da `tr`. Otomatik, yazdığınız dili izler; ilk mesajınızdan önce makinenin dilini. |
 | `COL_DATA` | `~/.claude/col` | Kayıtların ve defterin tutulduğu yer. |
@@ -232,13 +241,14 @@ Bunları ortam değişkeni olarak verin, örneğin `~/.claude/settings.json` iç
 
 ## Gizlilik ve kaldırma
 
-Her şey makinenizde, `~/.claude/col` içinde kalır:
+Bağımsız okuyucu, cevabı ve baktığı satırları her oturum gibi sizin Claude Code girişinizle modele gönderir. Geri kalan her şey makinenizde, `~/.claude/col` içinde kalır:
 - `checks.jsonl`: biten her tur için bir satır.
 - `outcomes.jsonl`: engellemelerin nasıl sonuçlandığı.
 - `predictions.jsonl`: defter.
 - `gate.jsonl`: reddedilen başlatmalar. Komut satırları anahtarlar maskelenerek yazılır.
 - `secrets.jsonl`: tür, dosya, satır ve parmak izi; anahtar asla.
 - `inquiry.jsonl`: sorulan her soru, susturulan her test ve kontrolün nasıl bittiği. Kontrolün aracını ve dosyalarını, düşen test satırlarının da en çok 200 karakterini tutar.
+- `refute.jsonl`: her arka plan denetimi: kaç iddia, hangi cümleler tutmadı (her biri en çok 240 karakter), kaç token.
 - `errors.log`.
 - `state/`: oturum başına küçük bir dosya, 30 gün sonra silinir.
 
