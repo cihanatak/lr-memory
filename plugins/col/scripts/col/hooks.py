@@ -72,7 +72,7 @@ def pre_tool(data: dict) -> None:
 def _unseen(data: dict, turn: dict, state: dict, cwd: str, path) -> str:
     """The interface files a message hands over while nobody has looked at the screen since they changed, by name; ''
     when there is nothing to ask. Not asked while a subagent still works (that stop is a word on the way), when the
-    user said not to look, or when a message since the change already says that nobody did."""
+    user said not to look, or of what changed before a message that says nobody did."""
     if any(c.get("image") and screen.looked(c) for c in turn["calls"]):
         state["screen_seen"] = True
     final = turn["final"]
@@ -81,10 +81,8 @@ def _unseen(data: dict, turn: dict, state: dict, cwd: str, path) -> str:
             or handover.declined(turn["user"]) or handover.told(final) or not handover.hands_over(final)):
         return ""
     late = screen.unseen(turn, cwd, str(path))
-    if late and any(screen.epoch(at) >= min(late.values()) and handover.told(x)
-                    for at, x in zip(turn["said_at"], turn["said"])):
-        return ""
-    return screen.names(late)
+    said = max((screen.epoch(at) for at, x in zip(turn["said_at"], turn["said"]) if handover.told(x)), default=0.0) if late else 0
+    return screen.names(p for p, m in late.items() if m > said)
 
 
 def _judged(pending: dict, turn: dict) -> tuple:
@@ -148,7 +146,9 @@ def stop(data: dict) -> None:
                  for p in problems)
         lines = [t(lang, "claims_head"), *found, t(lang, "claims_tail")]
     if ask:
-        state["screen_asked"] = {"turn": turn["user_at"], "look": screen.last_look(turn)}
+        asked = state.get("screen_asked") or {}
+        state["screen_asked"] = {"turn": turn["user_at"], "shown": screen.last_shown(turn),
+                                 "times": asked.get("times", 1) + 1 if asked.get("turn") == turn["user_at"] else 1}
         lines.append(t(lang, "screen_ask", what=unseen))
     if unseen:
         problems = [*problems, {"kind": "screen", "what": unseen}]
