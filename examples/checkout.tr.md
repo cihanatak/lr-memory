@@ -67,7 +67,7 @@ Mind, COL kayıtlarını okudu. **Üç rapor kontrol edildi, biri işaretlendi.*
 
 </details>
 
-**27 Aralık 2026’da** LR Memory 0.3.6, COL 0.3.0 ve Mind 0.1.0 ile örneği yeniden çalıştırdık ([`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad)). Python 3.12 ve 3.13 aynı çıktıyı verdi. [Test sonuçlarını ve ayrı model değerlendirmesini incele](README.tr.md#col-030-ile-doğrulama).
+**27 Aralık 2026’da** LR Memory 0.3.6, COL 0.4.0 ve Mind 0.1.0 ile örneği yeniden çalıştırdık ([`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967)). Python 3.12 ve 3.13 aynı çıktıyı verdi. [Test sonuçlarını ve ayrı model değerlendirmesini incele](README.tr.md#col-040-ile-doğrulama).
 
 ## Kendi bilgisayarında çalıştır
 

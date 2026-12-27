@@ -67,7 +67,7 @@ The three reports were written for this example. Their counts tell us nothing ab
 
 </details>
 
-**Reproduced on 27 December 2026** with LR Memory 0.3.6, COL 0.3.0 and Mind 0.1.0 ([`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad)). The output matched on Python 3.12 and 3.13. [See the test run and the separate reader evaluation](README.md#verified-with-col-030).
+**Reproduced on 27 December 2026** with LR Memory 0.3.6, COL 0.4.0 and Mind 0.1.0 ([`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967)). The output matched on Python 3.12 and 3.13. [See the test run and the separate reader evaluation](README.md#verified-with-col-040).
 
 ## Run it yourself
 

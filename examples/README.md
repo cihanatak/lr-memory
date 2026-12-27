@@ -32,17 +32,17 @@ Free shipping starts at 50. The tests check 49, 50 and 51. Changing `>=` to `>` 
 
 The script runs real Python tests, edits the file and feeds a synthetic conversation to the [COL Stop hook](../plugins/col/scripts/col/hooks.py). It checks the hook response and the audit log. **COL catches the stale report. The test rerun catches the bug.** The script performs the repair. No model generated the messages.
 
-### Verified with COL 0.3.0
+### Verified with COL 0.4.0
 
-On 27 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
+On 27 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
 
-The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52085155232) passed **157 tests in each of six configurations** across Linux, macOS and Windows.
+The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52133345035) passed **258 tests in each of six configurations** across Linux, macOS and Windows.
 
 ### What if the number is real but describes the wrong thing?
 
 A report put 44,492 jobs in the queue. That number counted all candidates. Only about 5,400 were waiting. The optional `/col:refute` command asks a second model to compare an answer with the session record. It uses Claude tokens and can send the answer and relevant excerpts to the model. The offline demo above never calls it.
 
-In a [separate pilot](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md), models reviewed 16 selected answers before and after correction without knowing which version they saw. They counted **16 misleading sentences before correction and 7 after**. Eight answers improved, two got worse and six stayed the same. The sample comes from one user (two-sided sign test, p = 0.11).
+In an [earlier pilot documented at `f014376`](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md), a reviewer flagged 16 of 24 answers for correction. Model judges evaluated the original and revised versions of those 16 answers without knowing which was which. Excluding deliberately altered numbers, they counted **16 misleading sentences before correction and 7 after**. Eight answers improved, two got worse and six stayed the same. The sample comes from one user (two-sided sign test, p = 0.11).
 
 ## What would you test next?
 

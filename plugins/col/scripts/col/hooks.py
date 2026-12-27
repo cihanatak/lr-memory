@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from col import claims, common, inquiry, keyscan, outcome, predict
+from col import claims, common, handover, inquiry, keyscan, outcome, predict, screen
 from col.text import t
 
 
@@ -24,6 +24,8 @@ def session_start(data: dict) -> None:
         lines.append(predict.calibration(cwd, lang))
     if common.setting("claims") == "on":
         lines.append(t(lang, "rule_claims"))
+        if common.setting("screen") == "on":
+            lines.append(t(lang, "rule_screen"))
     text = "\n".join(x for x in lines if x)
     if text:
         common.emit({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}})
@@ -67,9 +69,41 @@ def pre_tool(data: dict) -> None:
             _deny(reason)
 
 
+def _unseen(data: dict, turn: dict, state: dict, cwd: str, path) -> str:
+    """The interface files a message hands over while nobody has looked at the screen since they changed, by name; ''
+    when there is nothing to ask. Not asked while a subagent still works (that stop is a word on the way), when the
+    user said not to look, or when a message since the change already says that nobody did."""
+    if any(c.get("image") and screen.looked(c) for c in turn["calls"]):
+        state["screen_seen"] = True
+    final = turn["final"]
+    if (any(isinstance(b, dict) and b.get("status") == "running" and re.search("agent|workflow", str(b.get("type")))
+            for b in data.get("background_tasks") or [])
+            or handover.declined(turn["user"]) or handover.told(final) or not handover.hands_over(final)):
+        return ""
+    late = screen.unseen(turn, cwd, str(path))
+    if late and any(screen.epoch(at) >= min(late.values()) and handover.told(x)
+                    for at, x in zip(turn["said_at"], turn["said"])):
+        return ""
+    return screen.names(late)
+
+
+def _judged(pending: dict, turn: dict) -> tuple:
+    """How the answer took the last block. A look at the screen, or saying there was none, is what a screen block asks."""
+    said = turn["after_hook"]
+    if pending.get("kind") == "screen":
+        if screen.last_look(turn) >= screen.epoch(pending.get("blocked_at", "")):
+            return "right", "looked"
+        cue = handover.told("\n".join(said))
+        if cue:
+            return "right", cue
+    return outcome.label(said)
+
+
 def stop(data: dict) -> None:
     """The turn's predictions and results go to the ledger; the final message's claims are checked, and a false one
-    blocks the stop, at most twice a turn. A block is labelled right or wrong at the next stop, from the answer."""
+    blocks the stop, at most twice a turn. An interface that changed and was not looked at is asked about on its own
+    count (screen.may_ask), so that it cannot use up the blocks of a false claim. A block is labelled right or wrong at
+    the next stop, from the answer."""
     sid, cwd = data.get("session_id", ""), data.get("cwd", "")
     path = common.resolve(data.get("transcript_path", ""), sid)
     if not path:
@@ -81,7 +115,7 @@ def stop(data: dict) -> None:
     lang = common.lang(turn["user"], state.get("lang", ""))
     pending = state.pop("pending", None)
     if pending:  # the previous block, judged by what the assistant said in answer to it
-        label, cue = outcome.label(turn["after_hook"] if state.get("turn") == turn["user_at"] else [])
+        label, cue = _judged(pending, turn) if state.get("turn") == turn["user_at"] else outcome.label([])
         common.log("outcomes", {"session": sid, **pending, "label": label, "cue": cue[:120]})
     if state.get("turn") != turn["user_at"]:
         state.update({"turn": turn["user_at"], "blocks": 0})
@@ -99,17 +133,32 @@ def stop(data: dict) -> None:
     mode = common.setting("claims")
     problems = [] if mode == "off" else claims.check(turn["final"], turn, results, cwd, str(path.parent / "memory"),
                                                      lambda: common.timeline(path))
-    block = bool(problems) and mode == "on" and state.get("blocks", 0) < 2
-    if mode != "off":
-        common.log("checks", {"session": sid, "calls": len(turn["calls"]), "problems": problems, "blocked": block})
-    if block:
+    unseen, look_mode = "", "off" if mode == "off" else common.setting("screen")
+    if look_mode != "off":
+        try:
+            unseen = _unseen(data, turn, state, cwd, path)
+        except Exception as e:  # a broken look at the disk must not cost the other checks
+            common.log_error(e)
+    ask = bool(unseen) and mode == look_mode == "on" and screen.may_ask(state, turn)
+    held = bool(problems) and mode == "on" and state.get("blocks", 0) < 2
+    lines = []
+    if held:
         state["blocks"] = state.get("blocks", 0) + 1
-        state["pending"] = {"kind": problems[0]["kind"], "blocked_at": common.now(), "what": problems[0]["what"][:160]}
-    common.save_state(sid, state)
-    if block:
         found = ("- " + t(lang, p["kind"], what=p["what"], n=p.get("n", ""), file=p.get("file", ""))
                  for p in problems)
         lines = [t(lang, "claims_head"), *found, t(lang, "claims_tail")]
+    if ask:
+        state["screen_asked"] = {"turn": turn["user_at"], "look": screen.last_look(turn)}
+        lines.append(t(lang, "screen_ask", what=unseen))
+    if unseen:
+        problems = [*problems, {"kind": "screen", "what": unseen}]
+    if mode != "off":
+        common.log("checks", {"session": sid, "calls": len(turn["calls"]), "problems": problems, "blocked": held or ask})
+    if lines:
+        first = problems[0] if held else problems[-1]
+        state["pending"] = {"kind": first["kind"], "blocked_at": common.now(), "what": first["what"][:160]}
+    common.save_state(sid, state)
+    if lines:
         common.emit({"decision": "block", "reason": "\n".join(lines)})
 
 

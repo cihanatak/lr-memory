@@ -32,17 +32,17 @@ Kargo, tutar 50 veya üzerindeyse ücretsiz. Testler 49, 50 ve 51’i kontrol ed
 
 Demo gerçek Python testlerini çalıştırıyor, dosyayı değiştiriyor ve örnek bir konuşmayı [COL’un Stop kancasına](../plugins/col/scripts/col/hooks.py) veriyor. Kancanın yanıtı ve denetim kaydı ayrı ayrı kontrol ediliyor. **COL eski sonucu fark ediyor. Hatayı yeniden çalıştırılan test buluyor.** Düzeltmeyi demo betiği yapıyor. Ajan mesajları önceden yazıldı, dil modeli çalıştırılmadı.
 
-### COL 0.3.0 ile doğrulama
+### COL 0.4.0 ile doğrulama
 
-27 Aralık 2026’da [`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
+27 Aralık 2026’da [`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
 
-[Depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52085155232) **157’si de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+[Depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52133345035) **258’i de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
 
 ### Peki sayı doğruysa ama başka bir şeyi anlatıyorsa?
 
 Bir rapor, 44.492 adayın tamamını kuyrukta gösterdi. Oysa bekleyenlerin sayısı yaklaşık 5.400’dü. İsteğe bağlı `/col:refute` komutuyla ikinci bir model yanıtı oturum kaydıyla karşılaştırır. Yanıt ve ilgili kayıt parçaları modele iletilebilir. Bu işlem Claude kotasını kullanır. Yukarıdaki çevrimdışı demo bu komutu çalıştırmaz.
 
-[Ayrı bir pilot çalışmada](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md) modeller, seçilmiş 16 yanıtın ilk ve düzeltilmiş hâllerini hangi sürümü okuduklarını bilmeden değerlendirdi. **Yanıltıcı cümle sayısı düzeltme öncesinde 16, sonrasında 7 idi.** Sekiz yanıtta sayı azaldı, ikisinde arttı, altısında değişmedi. Örneklem tek bir kullanıcıya ait (çift yönlü işaret testi, p = 0,11).
+[`f014376` kaydındaki önceki pilot çalışmada](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md) inceleyici model 24 yanıtın 16’sında düzeltme önerdi. Değerlendirici modeller bu 16 yanıtın ilk ve düzeltilmiş hâllerini hangi sürümü okuduklarını bilmeden inceledi. Kasıtlı olarak değiştirilen sayılar hesaba katılmadı. **Yanıltıcı cümle sayısı düzeltme öncesinde 16, sonrasında 7 idi.** Sekiz yanıtta sayı azaldı, ikisinde arttı, altısında değişmedi. Örneklem tek bir kullanıcıya ait (çift yönlü işaret testi, p = 0,11).
 
 ## Sırada hangi durumu sınayalım?
 

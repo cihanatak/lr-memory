@@ -23,7 +23,7 @@ STATE_DAYS = 30
 
 
 def setting(name: str, default: str = "on") -> str:
-    """COL_<NAME>: on or off; the claim check also takes log (check and record, never block)."""
+    """COL_<NAME>: on or off; the claim check and the screen check also take log (check and record, never block)."""
     value = os.environ.get(f"COL_{name.upper()}", "").strip().lower()
     return value if value in ("on", "off", "log") else default
 
@@ -177,16 +177,25 @@ def tail_rows(path: Path, max_bytes: int, must: bytes = b"") -> list:
     return rows
 
 
+def _content(row: dict):
+    message = row.get("message")
+    return message.get("content") if isinstance(message, dict) else None
+
+
 def blocks(row: dict) -> list:
-    content = (row.get("message") or {}).get("content")
+    content = _content(row)
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
 def plain(row: dict) -> str:
-    content = (row.get("message") or {}).get("content")
+    content = _content(row)
     if isinstance(content, str):
         return content
-    return " ".join(b.get("text", "") for b in blocks(row) if b.get("type") == "text")
+    return " ".join(str(b.get("text") or "") for b in blocks(row) if b.get("type") == "text")
+
+
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 def result_text(block: dict) -> str:
@@ -200,32 +209,43 @@ def user_text(row: dict) -> str | None:
     """The user's own words in a transcript row, or None for anything injected, tool-made or a subagent's."""
     if row.get("type") != "user" or row.get("isMeta") or row.get("isSidechain"):
         return None
-    origin = row.get("origin") or {}
-    if origin and origin.get("kind") != "human":
+    origin = row.get("origin")
+    if isinstance(origin, dict) and origin and origin.get("kind") != "human":
         return None
     if any(b.get("type") == "tool_result" for b in blocks(row)):
         return None
     text = re.sub(r"<system-reminder>.*?</system-reminder>", "", plain(row), flags=re.S).strip()
     # a message that opens with the user's own paste starts with "<" too, yet it is theirs
     pasted = text.startswith("<pasted_content")
-    return None if len(text) < 2 or (text.startswith(INJECTED) and not pasted) else text
+    return None if not text or (text.startswith(INJECTED) and not pasted) else text  # "y" is a message too
+
+
+def opening(row: dict) -> str | None:
+    """What opens a turn: the user's own words, or a slash command they typed, as "/name its words"."""
+    text = user_text(row)
+    if text or row.get("type") != "user" or row.get("isMeta") or row.get("isSidechain"):
+        return text
+    m = re.search(r"<command-name>\s*(/?[^<\s]+)\s*</command-name>", plain(row))
+    args = re.search(r"<command-args>(.*?)</command-args>", plain(row), re.S)
+    return f"{m.group(1)} {args.group(1) if args else ''}".strip() if m else None
 
 
 def turn(path: Path) -> dict:
     """The user's last message and everything the assistant did after it: the tool calls, every text, the final
-    message (the text after the last tool call) and what was said after the last block of a Stop hook."""
+    message (the text after the last tool call) and what was said after the last block of a Stop hook. A call carries
+    when it was made and done, its folder, and whether it failed or gave a picture."""
     rows = []
     for max_bytes in (2 << 20, 16 << 20, 1 << 40):
         rows = tail_rows(path, max_bytes)
-        if any(user_text(r) for r in rows):
+        if any(opening(r) for r in rows):
             break
     start, words, at = len(rows), "", ""
     for i in range(len(rows) - 1, -1, -1):
-        text = user_text(rows[i])
+        text = opening(rows[i])
         if text:
             start, words, at = i, text, str(rows[i].get("timestamp", ""))
             break
-    calls, final, said, after_hook = [], [], [], None
+    calls, final, said, said_at, after_hook, by_id = [], [], [], [], None, {}
     for r in rows[start + 1:]:
         if r.get("isSidechain"):
             continue
@@ -235,31 +255,43 @@ def turn(path: Path) -> dict:
             continue
         for b in blocks(r):
             if r.get("type") == "assistant" and b.get("type") == "tool_use":
-                calls.append({"name": b.get("name", ""), "input": b.get("input") or {}})
+                calls.append({"name": str(b.get("name") or ""), "input": _dict(b.get("input")),
+                              "at": str(r.get("timestamp", "")), "cwd": str(r.get("cwd", ""))})
+                by_id[str(b.get("id"))] = calls[-1]
                 final = []
             elif r.get("type") == "assistant" and b.get("type") == "text":
-                final.append(b.get("text", ""))
-                said.append(b.get("text", ""))
+                final.append(str(b.get("text") or ""))
+                said.append(str(b.get("text") or ""))
+                said_at.append(str(r.get("timestamp", "")))
                 if after_hook is not None:
-                    after_hook.append(b.get("text", ""))
+                    after_hook.append(str(b.get("text") or ""))
             elif b.get("type") == "tool_result":
                 final = []
+                call = by_id.get(str(b.get("tool_use_id")))
+                if call is not None:
+                    call["done"] = str(r.get("timestamp", ""))
+                    out = b.get("content")
+                    if isinstance(out, list) and any(isinstance(x, dict) and x.get("type") == "image" for x in out):
+                        call["image"] = True  # whatever the tool, the model was given a picture
+                    if b.get("is_error"):
+                        call["failed"] = True
     return {"user": words, "user_at": at, "calls": calls, "final": "\n".join(final).strip(), "said": said,
-            "after_hook": after_hook or []}
+            "said_at": said_at, "after_hook": after_hook or []}
 
 
 def timeline(path: Path, max_bytes: int = 16 << 20) -> list:
     """The recent tool calls of the session in the order they finished, each with its output: {name, input, output,
     failed, turn}. `turn` marks the calls made after the user's last message; a call with no result is left out."""
     rows = [r for r in tail_rows(path, max_bytes) if not r.get("isSidechain")]
-    start = max((i for i, r in enumerate(rows) if user_text(r)), default=-1)
+    start = max((i for i, r in enumerate(rows) if opening(r)), default=-1)
     waiting, done = {}, []
     for i, r in enumerate(rows):
         for b in blocks(r):
             if r.get("type") == "assistant" and b.get("type") == "tool_use":
-                waiting[b.get("id")] = {"name": b.get("name", ""), "input": b.get("input") or {}, "turn": i > start}
-            elif b.get("type") == "tool_result" and b.get("tool_use_id") in waiting:
-                done.append({**waiting.pop(b["tool_use_id"]), "output": result_text(b),
+                waiting[str(b.get("id"))] = {"name": str(b.get("name") or ""), "input": _dict(b.get("input")),
+                                             "turn": i > start}
+            elif b.get("type") == "tool_result" and str(b.get("tool_use_id")) in waiting:
+                done.append({**waiting.pop(str(b["tool_use_id"])), "output": result_text(b),
                              "failed": bool(b.get("is_error"))})
     return done
 

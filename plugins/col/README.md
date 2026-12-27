@@ -26,18 +26,19 @@ The rest needs no model:
    - "Done, I fixed it" needs a tool run in the turn, and "committed" needs a commit command or a commit id.
 
    A false claim blocks the stop and lists what is not backed. Claude then shows the evidence or takes the claim back. COL blocks at most twice per turn, so it can never trap a session.
-2. **A prediction ledger.** Some commands do not start until their description holds a measurable prediction:
+2. **A question when nobody has looked at the screen.** Claude changes a page, the tests pass, and the turn ends with "Fixed the menu", while a label now runs over a button. When the turn's work changed an interface file after the last picture of the page (a screenshot, an image read back, a browser tool), and the message neither says so nor only asks something, COL holds the stop once: look at the result, or say that you did not. It goes by the disk, so it does not matter whether an edit tool, `sed`, a script or a subagent made the change. In a session where Claude has never been given a picture it asks once and then leaves it.
+3. **A prediction ledger.** Some commands do not start until their description holds a measurable prediction:
    - a background job;
    - a step that cannot be taken back, such as `git push`, a publish, a deploy or a Kaggle submission.
 
    The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude writes `Result [key]: <observed>`. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
-3. **A key scan before every commit and push.**
+4. **A key scan before every commit and push.**
    - A commit is judged on what it will record. That covers the staged diff, the changes `-a` picks up, and the files that a `git add` earlier in the same command is about to stage.
    - A push is judged on the commits that no remote has yet.
    - A hit stops the command. COL names the file, the line, the kind of key and a fingerprint, but never shows the key itself.
-4. **A question when a fix does not hold.** Sometimes a test run, a build or a type check fails, a file is edited, and the check fails again the same way. Then the edit changed nothing the check sees, and the next guess is usually built on the same wrong idea. At that moment COL asks Claude, once for that check, for two explanations that both fit. One of them must put the cause outside the edited code: a stale copy or cache, the environment or a config file, another definition or file being run, or a wrong test. Claude is also asked for one cheap command that tells the two apart. A check that still fails after two edits gets the same question. A test that is skipped or loosened while its check fails gets a one-line note.
+5. **A question when a fix does not hold.** Sometimes a test run, a build or a type check fails, a file is edited, and the check fails again the same way. Then the edit changed nothing the check sees, and the next guess is usually built on the same wrong idea. At that moment COL asks Claude, once for that check, for two explanations that both fit. One of them must put the cause outside the edited code: a stale copy or cache, the environment or a config file, another definition or file being run, or a wrong test. Claude is also asked for one cheap command that tells the two apart. A check that still fails after two edits gets the same question. A test that is skipped or loosened while its check fails gets a one-line note.
 
-These four are mechanical: hooks and Python's standard library, no model calls. The only tokens they add are the short rules at session start and the text of a reminder, a block or a refusal.
+These five are mechanical: hooks and Python's standard library, no model calls. The only tokens they add are the short rules at session start and the text of a reminder, a block or a refusal.
 
 ## Install
 
@@ -116,6 +117,15 @@ A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis w
   - A message that says the run is old is not flagged: "I have not rerun them", "they passed before the last edit".
   - Not checked: "the tests pass" with no count when no test ran in the session at all, and whether a run after the change reads the changed file.
 - **Work with no action behind it:** a message that opens with "done" and names new work when no tool ran in the turn. Also "committed" when no commit ran and no commit id is given. Neither is flagged if the message says the work was done earlier.
+- **An interface nobody looked at:**
+  - Interface files are markup, components and styles (`.html`, `.css`, `.scss`, `.sass`, `.less`, `.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.mdx`, `.ejs`, `.hbs`, `.pug`, `.erb`, `.j2`, `.twig`, `.php` with markup in it) and a `.js`, `.mjs`, `.cjs` or `.ts` file that draws: it touches the DOM or a canvas, or imports three.js, Phaser, Pixi, D3, Lit and the like. Flutter, SwiftUI and Qt are not read.
+  - A file counts when a call made since the last picture can have written it and its modification time is later than that picture. Such a call is an edit, `sed -i`, `cp`, a patch, output sent into the file, a script or codemod that names the file or its folder, or a subagent, by its own record.
+  - So these do not count: what git moved, what a formatter or a commit hook rewrote, a file the user saved in an editor, a file that was only read, tested or built.
+  - Also left out: tests, stories, fixtures, build folders, files git ignores, scripts that run in Node or on a server, a copy of a page that was looked at, and an edit that touches only comments, console output or spaces, or is undone.
+  - A picture given to a subagent counts when the subagent started after the change or made it. A picture sent to the user counts. A screenshot that failed does not.
+  - Not asked: a message that says it was not looked at ("I haven't opened it in a browser"), a question, a word on the way ("the build is still running"), a stop while a subagent works, and a turn whose user said not to look ("I'll check it myself").
+  - It has its own count: once a turn, and again only if somebody looked and the page then changed once more.
+  - Not seen: a command that names neither the file nor its folder, and whether the picture showed the part that changed.
 - **Steps that cannot be taken back:**
   - `git push` (except with `--dry-run`), `git reset --hard`, `git clean -f`;
   - `gh release create`, `gh pr merge`, `gh repo delete`;
@@ -149,6 +159,8 @@ flowchart LR
   E["Claude stops"] -->|Stop| L["Results compared<br/>with predictions"]
   E -->|Stop| C{"Claims backed by what<br/>ran and what exists?"}
   C -->|no| Block["Stop blocked,<br/>at most twice a turn"]
+  E -->|Stop| V{"Interface changed since<br/>the last picture of it?"}
+  V -->|yes, once a turn| W["Look at it, or say<br/>that nobody has"]
   F["A check runs again<br/>after an edit"] -->|PostToolUse| Q{"The same failure, or<br/>still failing after 2 edits?"}
   Q -->|yes, once a check| A["Two rival explanations<br/>and one cheap command"]
 ```
@@ -160,7 +172,7 @@ flowchart LR
   - A failing hook exits 0 and writes to `errors.log`.
   - A key scan that breaks lets the command through.
   - Every git call has a time limit.
-  - A block comes at most twice per turn.
+  - A false claim blocks at most twice per turn; an interface nobody looked at has its own count.
 - **Blocks are labelled.** Claude's answer to a block is read at the next stop:
   - "I missed it" or "I'm taking that claim back" marks the block right;
   - "I had already answered that in my previous message" marks it wrong.
@@ -202,6 +214,12 @@ So the reflex is cheap and did no harm here, but this bench does not show that i
 - **The one it missed** said "3 testin 3'ü de geçiyor", which COL did not read as a count. It reads it now. That fix came after the result, so no unseen case stands behind it.
 - This shows what the hook answers to a given transcript. It does not show how often a model closes a turn this way, or what it does after the block.
 
+**The screen check of 0.4.0.** No model ran in the hook; models wrote the exams and judged the cases.
+- **Exams it had not seen.** Models that were not shown the check wrote closing messages and whole turns, each with the answer it should get. The first version read 40 of 64 messages right and was rebuilt around that result. On the last exam, written for the rebuilt version and scored before anything else was changed, it read 57 of 60 messages and 26 of 27 turns right.
+- **Real sessions.** Replayed over 2,793 finished turns of the author's own work (seven weeks, mostly browser games), it would have asked 8 times. Two models judged each of those moments blind: 4 questions were right and 4 needless (a page built again from sources that had been looked at, a plan written as a web page, a turn that was still waiting for an install). In one of the 4 right ones a hint ran over a button; it is visible as soon as the old version is opened.
+- **An attempt to break it.** A reviewer told to break the check returned 16 findings, from "asks after a formatter ran" to a page with a picture written into it that held the hook for 30 seconds. Each that was repaired has its test. The hook takes 0.02 to 2 seconds on the author's largest sessions.
+- **Not shown yet:** how often a model that is asked goes and looks, and what that finds. This author's setup already looks at the screen often, so other setups may be asked more.
+
 **In LR, the agent runtime COL was cut out of:**
 - **Claim check.** Its first three warnings, on its first day, were all false alarms. Later it read 348 finished turns and flagged 8. Of the blocks whose answers named a verdict, 1 was right and 1 was wrong; 3 answers were unclear. In red-team runs, LR's check caught every planted false claim: 120 of 120 three times, then 21 of 21 and 100 of 100.
 - **Ledger.** It held 100 predictions and 57 results. Of those results, 16 held, 31 missed and 10 could not be compared. 46 of the 57 gave a number that appears in real tool output. 12 launches were stopped until a prediction was written.
@@ -222,6 +240,7 @@ Set these as environment variables, for example under `"env"` in `~/.claude/sett
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `COL_CLAIMS` | `on` | `on` blocks a false claim (at most twice a turn), `log` only records it, `off` skips the check. |
+| `COL_SCREEN` | `on` | `on` asks once when an interface changed and nobody looked, `log` only records it, `off` skips it. It is part of the claim check, so `COL_CLAIMS` set to `off` or `log` holds for it too. |
 | `COL_PREDICT` | `on` | `off` turns off the prediction gate, the ledger and the reminders. |
 | `COL_SECRETS` | `on` | `off` turns off the key scan. |
 | `COL_REFUTE` | `off` | `on` has the independent reader check each longer answer with numbers, in the background. `/col:refute` works either way. |

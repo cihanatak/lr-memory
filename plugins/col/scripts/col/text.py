@@ -10,6 +10,8 @@ TEXT = {
         "rule_claims": ("When you stop, COL checks your last message: a commit you name must exist, a file you cite "
                         "must be on disk, a test count you give must appear in real test output, and tests you "
                         "call passing must have run after your last code change."),
+        "rule_screen": ("If you change the interface, look at the result before you call it done; if you did not, say so "
+                        "in your message ('not looked at on screen')."),
         "calibration": "Your record in this folder: {held} of the last {n} compared predictions held.",
         "calibration_misses": " Of the misses, {low} came in below the range and {high} above.",
         "calibration_time": " Durations: {short} of {timed} took less time than predicted, {long} more.",
@@ -23,6 +25,9 @@ TEXT = {
         "no-tools": "no tool ran in this turn, yet the message says new work was done",
         "commit-claim": ("the message says something was committed ('{what}'), but no commit ran in this turn and "
                          "no commit id is given"),
+        "screen_ask": ("COL: the interface changed ({what}) and the screen has not been looked at since. Look at the "
+                       "result with a browser or screenshot tool you already have, or say in your message that you did "
+                       "not ('not looked at on screen')."),
         "gate_job": ("COL prediction ledger: write the expected result before starting a background job. Add a "
                      "measurable prediction to the command's description: 'Prediction [key]: <what> <number or "
                      "range> (~<time>)', for example 'Prediction [tests]: 41 passed, 0 failed (~2 min)'. When the "
@@ -56,7 +61,8 @@ TEXT = {
                   "file": "a file that holds secrets"},
         "problems": {"path": "file not on disk", "commit": "unknown commit", "tests": "test count not in any output",
                      "stale-tests": "tests not rerun after a code change",
-                     "no-tools": "work claimed with no tool run", "commit-claim": "commit claimed, none ran"},
+                     "no-tools": "work claimed with no tool run", "commit-claim": "commit claimed, none ran",
+                     "screen": "interface changed and not looked at"},
         "r_head": "COL report, the last {days} days",
         "r_empty": "Nothing recorded in the last {days} days.",
         "r_claims": "Claim check: {turns} finished turns checked, {flagged} flagged, {blocked} blocked.",
@@ -85,6 +91,8 @@ TEXT = {
         "rule_claims": ("Durduğunda COL son mesajını denetler: andığın commit var olmalı, verdiğin dosya diskte "
                         "olmalı, söylediğin test sayısı gerçek test çıktısında geçmeli, geçiyor dediğin testler "
                         "son kod değişikliğinden sonra koşmuş olmalı."),
+        "rule_screen": ("Arayüzü değiştirdiysen bitti demeden önce sonuca ekranda bak; bakmadıysan mesajında söyle "
+                        "('ekranda bakmadım')."),
         "calibration": "Bu klasördeki kaydın: karşılaştırılan son {n} öngörünün {held} tanesi tuttu.",
         "calibration_misses": " Tutmayanlardan {low} tanesi aralığın altında, {high} tanesi üstünde kaldı.",
         "calibration_time": " Süreler: {timed} sürenin {short} tanesi öngörüden kısa, {long} tanesi uzun sürdü.",
@@ -98,6 +106,9 @@ TEXT = {
         "no-tools": "bu turda hiçbir araç çalışmadı ama mesaj yeni iş yapıldığını söylüyor",
         "commit-claim": ("mesaj commit yapıldığını söylüyor ('{what}') ama bu turda commit çalışmadı ve commit "
                          "kimliği verilmemiş"),
+        "screen_ask": ("COL: arayüz değişti ({what}) ve o zamandan beri ekrana bakılmadı. Elindeki tarayıcı ya da "
+                       "ekran görüntüsü aracıyla sonuca bak ya da bakmadığını mesajında söyle "
+                       "('ekranda bakmadım')."),
         "gate_job": ("COL öngörü defteri: arka plan işini başlatmadan önce beklenen sonucu yaz. Komutun description "
                      "alanına ölçülebilir bir öngörü ekle: 'Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da "
                      "saat>)', örneğin 'Öngörü [testler]: 41 geçer, 0 düşer (~2 dk)'. Sonuç gelince cevabında 'Sonuç "
@@ -132,7 +143,7 @@ TEXT = {
         "problems": {"path": "diskte olmayan dosya", "commit": "bilinmeyen commit",
                      "tests": "çıktıda görünmeyen test sayısı",
                      "stale-tests": "kod değiştikten sonra koşulmamış test", "no-tools": "araçsız iş iddiası",
-                     "commit-claim": "çalışmayan commit iddiası"},
+                     "commit-claim": "çalışmayan commit iddiası", "screen": "değişip bakılmayan arayüz"},
         "r_head": "COL raporu, son {days} gün",
         "r_empty": "Son {days} günde kayıt yok.",
         "r_claims": ("İddia kontrolü: biten {turns} turun {flagged} tanesinde sorun bulundu, {blocked} tanesi "
