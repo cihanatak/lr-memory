@@ -166,7 +166,7 @@ flowchart LR
 ```
 
 **Design choices:**
-- **Mechanical, not a judge.** A model asked to judge another model's work spends tokens on every turn and is wrong often enough to cost more than it saves (see below). COL checks only claims that can be checked against files, git and tool output. "The code is cleaner now" goes unchecked.
+- **The checks at the end of a turn are mechanical, not a judge.** The one model in COL is the reader behind `/col:refute`: it runs when you call it or set `COL_REFUTE=on`, and an objection counts only with the row of the record it rests on. A model asked to judge another model's work spends tokens on every turn and is wrong often enough to cost more than it saves (see below). The mechanical checks take only claims that can be checked against files, git and tool output. "The code is cleaner now" goes unchecked.
 - **The record goes back to the model.** A prediction is useful only if its outcome is seen again. That is why a due result is asked for, and why each session starts with its folder's hit rate and the direction of its misses. For example: "2 of the last 6 held; of the misses, 3 came in below the range and 1 above; durations: 3 of 6 took less time than predicted".
 - **Never in the way.**
   - A failing hook exits 0 and writes to `errors.log`.

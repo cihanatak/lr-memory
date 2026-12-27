@@ -12,12 +12,12 @@ Two plugins for Claude Code, each with the difference it made measured next to i
 
 | | Claude Code alone | With the plugin |
 | --- | --- | --- |
-| **COL**: sentences that mislead, [in the same 16 answers, read blind](bench/refute/README.md) | 16 | **7** |
+| **COL**: sentences that mislead, [in the 16 of 24 answers its reader objected to, read blind](bench/refute/README.md) | 16 | **7** |
 | **COL**: ... of those, sentences that change a decision | 3 | **0** |
 | **LR Memory**: [what day 2 had to remember from day 1](bench/cross_session/DESIGN.md) | 3 of 20 | **12 of 20** |
 | **LR Memory**: [questions about yesterday's session](bench/long_session/README.md) | 10 of 27 right | **27 of 27** |
 | **LR Memory**: [a limit mentioned once, in passing](bench/cross_session/shelf/DESIGN.md) | ignored in 3 of 3 | **kept in 3 of 3** (sleep on) |
-| **LR Memory**: [back to work after a long day, same 9 of 12 facts](bench/cross_session/SAVINGS.md) | 0.97–1.45M tokens | **0.20–0.27M tokens** |
+| **LR Memory**: [back to work after a long day, same 9 of 12 facts](bench/cross_session/SAVINGS.md) | 0.97–1.45M tokens, by resuming yesterday's session | **0.20–0.27M tokens**, in a fresh one |
 
 The samples are small and the author's own; every page linked says how it was measured, what it does not show and what
 was tried and dropped.

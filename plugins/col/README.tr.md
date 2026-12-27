@@ -168,7 +168,7 @@ flowchart LR
 ```
 
 **Tasarım kararları:**
-- **Hakem değil, mekanik.** Başka bir modelin işini yargılayan bir model her turda token harcar ve yeterince sık yanılır; kazandırdığından fazlasına mal olur (aşağıya bakın). COL yalnız dosyalara, git'e ve araç çıktısına karşı denetlenebilen iddialara bakar. "Kod artık daha temiz" denetlenmez.
+- **Tur sonundaki denetimler hakem değil, mekanik.** COL'daki tek model, `/col:refute`'un arkasındaki okuyucudur: siz çağırınca ya da `COL_REFUTE=on` yazınca çalışır ve itirazı ancak dayandığı kayıt satırıyla sayılır. Başka bir modelin işini yargılayan bir model her turda token harcar ve yeterince sık yanılır; kazandırdığından fazlasına mal olur (aşağıya bakın). Mekanik denetimler yalnız dosyalara, git'e ve araç çıktısına karşı denetlenebilen iddialara bakar. "Kod artık daha temiz" denetlenmez.
 - **Kayıt modele geri döner.** Bir öngörü ancak sonucu yeniden görülürse işe yarar. Bu yüzden zamanı gelen sonuç sorulur ve her oturum, klasörünün isabet oranıyla ve tutmayanların yönüyle başlar. Örneğin: "son 6 öngörünün 2'si tuttu; tutmayanlardan 3'ü aralığın altında, 1'i üstünde kaldı; süreler: 6 sürenin 3'ü öngörüden kısa sürdü".
 - **Asla yolu kesmez.**
   - Hata veren bir kanca 0 koduyla çıkar ve `errors.log`'a yazar.
