@@ -67,6 +67,8 @@ Mind, COL kayıtlarını okudu. **Üç rapor kontrol edildi, biri işaretlendi.*
 
 </details>
 
+**27 Aralık 2026’da** LR Memory 0.3.6, COL 0.3.0 ve Mind 0.1.0 ile örneği yeniden çalıştırdık ([`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad)). Python 3.12 ve 3.13 aynı çıktıyı verdi. [Test sonuçlarını ve ayrı model değerlendirmesini incele](README.tr.md#col-030-ile-doğrulama).
+
 ## Kendi bilgisayarında çalıştır
 
 Tek betik üç eklentiyi ayrı ayrı çağırır. Konuşma, kod değişikliği ve düzeltme önceden yazıldı. Konuşma araması, testler, COL kararları ve kayıtların sayımı bilgisayarında çalışır. Claude hesabı, model çağrısı veya API anahtarı gerekmez.
@@ -96,7 +98,7 @@ Eklenti kataloğunu bir kez ekle. Komutta ana deponun adını kullan.
 - [COL](https://github.com/cihanatak/lr-memory/tree/main/plugins/col) · `/plugin install col@living-runtime`
 - [Mind](https://github.com/cihanatak/lr-memory/tree/main/plugins/mind) · `/plugin install mind@living-runtime`
 
-Bu örnekte LR Memory 0.3.6, COL 0.2.4 ve Mind 0.1.0 kullanılıyor. Katalog güncel depoyu izler. LR Memory’nin isteğe bağlı Sleep özelliği model çağırır. Bu demo Sleep’i çalıştırmaz.
+Katalog güncel depoyu izler. LR Memory’nin isteğe bağlı Sleep özelliği ve COL’un bağımsız değerlendirme özelliği model kullanır. Demo bunları çalıştırmaz.
 
 </details>
 

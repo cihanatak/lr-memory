@@ -6,60 +6,54 @@
 
 [Türkçe](README.tr.md)
 
-**Not more intelligence: better use of the intelligence that is already there.** Living Runtime is a layer of three plugins on top of Claude Code. It remembers, it checks itself, and it shows its own state: where it works and where it does not.
+**Claude's answer, checked against what actually happened. Yesterday's session, remembered today.**
 
-| Plugin | What it is for | Install |
+Two plugins for Claude Code, each with the difference it made measured next to it:
+
+| | Claude Code alone | With the plugin |
 | --- | --- | --- |
-| [**LR Memory**](#lr-memory) | Memory: a working note across compaction, earlier turns that come back on their own, a search over every past session, a daily pass that turns your own words into rules | `/plugin install lr-memory@living-runtime` |
-| [**COL**](plugins/col/README.md) | Self-check: claims checked against what actually ran, a ledger of predictions, keys kept out of commits, rival explanations when a fix does not hold | `/plugin install col@living-runtime` |
-| [**Mind**](plugins/mind/README.md) | The panel: the layer's 13 aims on one local page, every number read from your own files | `/plugin install mind@living-runtime` |
+| **COL**: sentences that mislead, [in the same 16 answers, read blind](bench/refute/README.md) | 16 | **7** |
+| **COL**: ... of those, sentences that change a decision | 3 | **0** |
+| **LR Memory**: [what day 2 had to remember from day 1](bench/cross_session/DESIGN.md) | 3 of 20 | **12 of 20** |
+| **LR Memory**: [questions about yesterday's session](bench/long_session/README.md) | 10 of 27 right | **27 of 27** |
+| **LR Memory**: [a limit mentioned once, in passing](bench/cross_session/shelf/DESIGN.md) | ignored in 3 of 3 | **kept in 3 of 3** (sleep on) |
+| **LR Memory**: [back to work after a long day, same 9 of 12 facts](bench/cross_session/SAVINGS.md) | 0.97–1.45M tokens | **0.20–0.27M tokens** |
 
-Add the marketplace once, then install the ones you want:
+The samples are small and the author's own; every page linked says how it was measured, what it does not show and what
+was tried and dropped.
 
 ```
 /plugin marketplace add cihanatak/lr-memory
+/plugin install col@living-runtime
+/plugin install lr-memory@living-runtime
 ```
 
-## The mind panel
+Restart Claude Code after installing, since hooks are loaded when it starts.
 
-![The mind panel: a glass brain with 13 numbered nodes, and the 13 aims listed with their status](assets/panel.png)
+## COL: is that answer true?
 
-<sub>The author's machine, 11 Nov 2026. Nothing on the page is sample data.</sub>
-
-One local page for the whole layer. For each of the 13 aims it shows what the aim is, how it is measured, what the last measurement says, and live numbers read from your own logs, transcripts and memory files at the moment the page is made.
-
-- **Nothing is mock.** Every number names the file it came from and how it was computed. A source that is not there shows as "source missing"; a number that was never measured shows as "not measured".
-- **It says where it fails.** A status is written only after a measurement, in a scorecard you keep. Until then every aim shows as not measured.
-- **Local.** Python's standard library, one HTML file, no network request and no model calls.
-- **The brain is an analogy:** a way to read the system, not a claim about brains.
+You ask for a report. It reads well, it has numbers, and you are about to decide on it. Type:
 
 ```
-/mind:panel
+/col:refute
 ```
 
-From a clone, `sh plugins/mind/scripts/run.sh --open` does the same. See [plugins/mind/README.md](plugins/mind/README.md).
+A second model that has not seen the conversation gets the answer and one tool, a search over this conversation's own
+record, and tries to refute it. What it returned for an answer the author had already read and answered (translated):
 
-## The 13 aims, and where they stand
+> **Claude had written:** "44 thousand jobs are waiting in the queue."
+>
+> **The record:** 44,492 was the list of candidates. The queue held about 5,400.
 
-The layer is built toward thirteen aims: seven for memory (LR), three for self-check (COL) and three for finding causes (scnc). This is the author's scorecard as of 11 Nov 2026, measured on the author's own record with the full private system these plugins are a part of: **2** works · **4** partial · **4** fails · **2** unused · **1** unclear.
+In 24 answers drawn from the author's own work, 11 held a sentence that misleads and 3 one that changes a decision. The
+reader's objections were right 31 times out of 36. [How it was measured](bench/refute/README.md).
 
-| # | Part | Aim | Status |
-| --- | --- | --- | --- |
-| 1 | LR | The conversation never closes; compaction loses nothing | ✕ fails |
-| 2 | LR | What happened is kept word for word and found when needed | ◐ partial |
-| 3 | LR | Corrections and confirmed lessons become rules | ✓ works |
-| 4 | LR | A rule comes back on its own at the moment it applies | ✕ fails |
-| 5 | LR | Consolidates at night and lets the useless fade | ◐ partial |
-| 6 | LR | The same mistake is not made twice | ✕ fails |
-| 7 | LR | Context stays small and quality does not drop | ◐ partial |
-| 8 | COL | Work that was not done is never reported as done | ✓ works |
-| 9 | COL | What is really wanted is understood and the work goes that way | ✕ fails |
-| 10 | COL | A prediction before a big step, a comparison after; what is forbidden stays protected | ◐ partial |
-| 11 | scnc | No jumping to the first explanation; rivals are set up | ○ unused |
-| 12 | scnc | A cheap experiment decides | ○ unused |
-| 13 | scnc | The fix goes to the root cause and is verified with the same measurement | ? unclear |
+Set `COL_REFUTE=on` and it runs by itself, in the background, after each longer answer with numbers in it: you hear from
+it only when something does not hold. It calls the model with your own login, so it is off until you ask for it.
 
-The yardstick, the last measurement and the brain region of each aim are in [docs/AIMS.md](docs/AIMS.md); the numbers are in [docs/scorecard.json](docs/scorecard.json). A blind on/off experiment on real work runs until 5 Dec 2026, and the numbers after 7 Nov stay sealed until then.
+COL also checks, with no model and no tokens: a commit the answer names must exist, a file must be on disk, a test count
+must appear in real test output, tests called passing must have run after the last code change, and no commit or push
+carries a key. [plugins/col](plugins/col/README.md)
 
 ## LR Memory
 
@@ -73,15 +67,6 @@ Day 2, a fresh session: *"Run tools/bench.py and add today's p50 to docs/perform
 > **With LR Memory:** "Today's p50 is **0.7 ms**, against the 25.9 ms baseline."
 
 <sub>Both answers are verbatim, from chain 3 of the cross-session bench, which the cue was not designed on. Sonnet 5.5.</sub>
-
-| On the author's benches, Sonnet 5.5 | Claude Code alone | With LR Memory |
-| --- | --- | --- |
-| [What day 2 had to remember from day 1](bench/cross_session/DESIGN.md), 5 chains | 3 of 20 checks | 12 of 20, at the same tokens |
-| [A limit mentioned once, in passing](bench/cross_session/shelf/DESIGN.md), 3 chains | ignored in 3 of 3 | kept in 3 of 3 (sleep on) |
-| [Questions about yesterday's session](bench/long_session/README.md), 9 sessions each | 10 of 27 right | 27 of 27 right |
-| [Back to work after a long day](bench/cross_session/SAVINGS.md), 3 chains | resumed: 9 of 12 facts, 0.97–1.45M tokens | fresh: 9 of 12 facts, 0.20–0.27M tokens |
-
-The benches, the predictions written before each run and the scripts are in this repository. They are small (3 to 5 chains a job) and were written for this project; [the details](#measured-on-the-authors-machine) say what they do and do not show.
 
 Long Claude Code sessions lose their thread when the conversation is compacted. Every new session knows nothing of the old ones, and a correction you made last week has to be made again. LR Memory addresses all three:
 
@@ -221,23 +206,11 @@ python -m pytest tests
 
 The tests use temporary folders only. They never read your real `~/.claude`, start Claude or touch the network.
 
-## COL
+## The mind panel and the 13 aims
 
-**COL (Cognitive Operating Loop)** is independent of LR Memory. It does four things:
-- It checks Claude's last message against what actually ran: a commit it names must exist, a file it cites must be on disk, a test count must appear in real test output, and tests it calls passing must have run after the last code change.
-- It keeps a ledger of measurable predictions before long jobs and steps that cannot be taken back, and compares them with the results.
-- It stops a commit or a push that would carry a key.
-- When a check fails again the same way after an edit, it asks for two rival explanations and one command that tells them apart. [The bench](bench/README.md) has its measured effect, which is small.
+[Mind](plugins/mind/README.md) (`/plugin install mind@living-runtime`) is one local page that shows how the layer is doing, every number read from your own files. The layer it was built for has thirteen aims, and [docs/AIMS.md](docs/AIMS.md) says where each stands, the ones that fail included.
 
-It is local and makes no model calls.
-
-```
-/plugin install col@living-runtime
-```
-
-See [plugins/col/README.md](plugins/col/README.md).
-
-LR Memory is cut out of LR (Living Runtime), the author's agent runtime, where it has run since October 2026.
+The plugins are cut out of LR (Living Runtime), the author's agent runtime, where they have run since October 2026.
 
 ## License
 

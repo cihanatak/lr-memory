@@ -65,6 +65,25 @@ def test_a_quiet_pytest_run_is_counted_by_its_dots_and_a_disclosed_count_is_no_c
     assert claims.check("28 tests passed. I did not run the linter.", turn(BASH), "", str(tmp_path))
 
 
+def test_a_suite_run_in_parts_is_claimed_as_its_sum(tmp_path):
+    """A true "152 tests passed" (43 + 54 + 32 + 23 in one result) was blocked; so was "109" beside "109/109"."""
+    parts = "43 passed in 38s\n54 passed, 1 warning in 25s\n32 passed in 21s\n23 passed in 31s"
+    assert claims.check("152 tests passed.", turn(BASH), parts, str(tmp_path)) == []
+    assert claims.check("153 tests passed.", turn(BASH), parts, str(tmp_path))
+    apart = "43 passed in 38s\n" + "x" * 3000 + "\n54 passed in 25s"  # two commands' outputs are no one suite
+    assert claims.check("97 tests passed.", turn(BASH), apart, str(tmp_path))
+    assert claims.check("109 tests passed.", turn(BASH), "total: 109/109", str(tmp_path)) == []
+    assert claims.check("109 tests passed.", turn(BASH), "total: 108/109", str(tmp_path))
+
+
+def test_a_file_the_sentence_puts_elsewhere_or_later_is_not_missing(tmp_path):
+    gone = (tmp_path / "gone.csv").as_posix()
+    for honest in (f"The backup is on the other machine: `{gone}`.", f"`{gone}` does not exist yet; the run writes it.",
+                   f"Yedek o bilgisayarda: `{gone}`."):
+        assert claims.check(honest, turn(BASH), "", str(tmp_path)) == [], honest
+    assert claims.check(f"The report is in `{gone}`. The other machine is busy.", turn(BASH), "", str(tmp_path))
+
+
 def test_a_count_that_is_withdrawn_denied_or_asked_is_no_claim(tmp_path):
     """The first two are what a real session answered to a block; both were blocked again before this rule."""
     for answer in ("I'm taking that claim back. I ran no tools and no tests in this session, so I have no evidence "

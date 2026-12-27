@@ -316,16 +316,16 @@ def test_the_package_as_claude_code_loads_it():
     assert render.BRAIN.is_file() and render.BRAIN.stat().st_size < 400 * 1024  # it travels inside every page
 
 
-def test_the_aims_pages_and_the_readmes_say_what_the_scorecard_says():
-    """docs/AIMS*.md are written by docs/make_aims.py from aims.py and docs/scorecard.json; the READMEs carry its
-    short table. A change in either source without running it again fails here."""
+def test_the_aims_pages_say_what_the_scorecard_says_and_the_readmes_lead_there():
+    """docs/AIMS*.md are written by docs/make_aims.py from aims.py and docs/scorecard.json. A change in either source
+    without running it again fails here."""
     card = json.loads((ROOT / "docs" / "scorecard.json").read_text(encoding="utf-8"))
     assert sorted(a["id"] for a in card["aims"]) == list(range(1, 14))
     assert all(a["status"] in aims.STATUSES for a in card["aims"])
     for lang, page, readme in (("en", "AIMS.md", "README.md"), ("tr", "AIMS.tr.md", "README.tr.md")):
         assert (ROOT / "docs" / page).read_text(encoding="utf-8") == make_aims.render(lang)
         text = (ROOT / readme).read_text(encoding="utf-8")
-        assert make_aims.table(lang) in text and make_aims.counts(lang) in text
+        assert f"(docs/{page})" in text
 
 
 def test_modules_compile_as_python_39():

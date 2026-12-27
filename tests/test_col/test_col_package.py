@@ -25,7 +25,12 @@ def test_every_hook_runs_the_launcher():
     for groups in hooks.values():
         for group in groups:
             for h in group["hooks"]:
-                assert h["type"] == "command" and h["command"] == 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" hook'
+                assert h["type"] == "command" and h["command"] in (
+                    'sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" hook',
+                    'sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" refute-hook')
+    # the reader may take minutes: it runs in the background and wakes the session only when something does not hold
+    [reader] = [h for g in hooks["Stop"] for h in g["hooks"] if h["command"].endswith("refute-hook")]
+    assert reader["asyncRewake"] is True and reader["timeout"] >= 840
     assert [g.get("matcher") for g in hooks["PreToolUse"]] == ["Bash|PowerShell"]
     assert [g.get("matcher") for g in hooks["PostToolUseFailure"]] == ["Bash|PowerShell"]
     # the reflex counts edits, so every tool that edits a file reaches it
@@ -34,10 +39,11 @@ def test_every_hook_runs_the_launcher():
     assert b"\r" not in (COL / "scripts" / "run.sh").read_bytes()  # sh stops at a CRLF line end
 
 
-def test_the_report_skill_names_itself_and_its_launcher():
-    text = (COL / "skills" / "report" / "SKILL.md").read_text(encoding="utf-8")
-    front = text.split("---")[1]
-    assert re.search(r"^name: report$", front, re.M)
-    description = re.search(r"^description: (.+)$", front, re.M).group(1)
-    assert 200 < len(description) <= 1024
-    assert 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" report' in text
+def test_each_skill_names_itself_and_its_launcher():
+    for name in ("report", "refute"):
+        text = (COL / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        front = text.split("---")[1]
+        assert re.search(rf"^name: {name}$", front, re.M)
+        description = re.search(r"^description: (.+)$", front, re.M).group(1)
+        assert 200 < len(description) <= 1024
+        assert f'sh "${{CLAUDE_PLUGIN_ROOT}}/scripts/run.sh" {name}' in text

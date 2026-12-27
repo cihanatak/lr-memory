@@ -12,9 +12,9 @@ The [mind panel](../plugins/mind/README.md) shows these aims with live numbers f
 
 ## Where they stand
 
-As of 2026-11-11: **2** works · **4** partial · **4** fails · **2** unused · **1** unclear.
+As of 2026-12-27: **1** works · **5** partial · **4** fails · **2** unused · **1** unclear.
 
-The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. Since 7 Nov a 28-day on/off experiment is running; its numbers are sealed until 5 Dec.
+The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Aim 8 was measured again in December 2026; the others carry the record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. The 28-day on/off experiment on real work ended on 5 Dec with 10 complete day pairs, too few to tell the arms apart (p = 0.35); an effect of that size would have needed months. The differences measured so far come from the benches in this repository.
 
 Not every aim holds yet, and this page says which. The measurements were made on the author's own record, with one reader; they are not a benchmark.
 
@@ -34,7 +34,7 @@ Not every aim holds yet, and this page says which. The measurements were made on
 
 | # | Aim | Status | Yardstick | Last measurement |
 | --- | --- | --- | --- | --- |
-| 8 | Work that was not done is never reported as done | ✓ works | Claims that do not hold: caught, and reaching the operator | 15 caught in 1,370 turns; 1 of the operator's 74 corrections was of this kind. |
+| 8 | Work that was not done is never reported as done | ◐ partial | Sentences in finished answers that the conversation's own record does not bear out | The mechanical check alone raised no alarm on 24 answers, 11 of which held a sentence that misleads. With the independent reader, the same 16 answers went from 16 such sentences to 7, and from 3 that change a decision to 0. |
 | 9 | What is really wanted is understood and the work goes that way | ✕ fails | Corrections for misunderstanding | 18 of 74. The end-of-turn referee: 369 looks, 13 turned back, 1.79M tokens; it caught 0 of 7 known misses. |
 | 10 | A prediction before a big step, a comparison after; what is forbidden stays protected | ◐ partial | Predictions on record and compared, forbidden writes stopped | 820 predictions recorded; 371 compared by number (146 held, 225 missed), 139 could not be compared, 310 have no result; 6 forbidden writes stopped. |
 

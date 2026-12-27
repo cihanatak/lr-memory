@@ -44,6 +44,11 @@
         "hooks": [
           {"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" hook", "timeout": 30}
         ]
+      },
+      {
+        "hooks": [
+          {"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" refute-hook", "timeout": 900, "asyncRewake": true}
+        ]
       }
     ]
   }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes docs/AIMS.md and docs/AIMS.tr.md from the two places the aims live: plugins/mind/scripts/mind/aims.py (what
-each aim is) and docs/scorecard.json (where it stands). The README's short table comes from the same data; a test
-keeps all three from drifting apart.
+each aim is) and docs/scorecard.json (where it stands). The README links to both pages; a test
+keeps the pages from drifting from their sources.
 
 usage: python docs/make_aims.py            write both files
        python docs/make_aims.py --table en  print the README's table

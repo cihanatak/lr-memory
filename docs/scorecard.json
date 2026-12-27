@@ -1,8 +1,8 @@
 {
- "as_of": "2026-11-11",
+ "as_of": "2026-12-27",
  "source": {
-  "en": "The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. Since 7 Nov a 28-day on/off experiment is running; its numbers are sealed until 5 Dec.",
-  "tr": "Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 7 Kasım 2026 öncesi kayıt: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. 7 Kasım'dan beri 28 günlük açık/kapalı deney sürüyor; sayıları 5 Aralık'a kadar kapalı."
+  "en": "The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Aim 8 was measured again in December 2026; the others carry the record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. The 28-day on/off experiment on real work ended on 5 Dec with 10 complete day pairs, too few to tell the arms apart (p = 0.35); an effect of that size would have needed months. The differences measured so far come from the benches in this repository.",
+  "tr": "Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 8. amaç Aralık 2026'da yeniden ölçüldü; ötekiler 7 Kasım 2026 öncesi kayıttan: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. Gerçek işte 28 günlük açık/kapalı deney 5 Aralık'ta 10 tam gün çiftiyle bitti; kolları ayırmaya yetmedi (p = 0,35), o büyüklükte bir etki aylar isterdi. Şimdiye kadar ölçülen farklar bu depodaki sınamalardan geliyor."
  },
  "aims": [
   {
@@ -133,21 +133,21 @@
   },
   {
    "id": 8,
-   "status": "works",
+   "status": "partial",
    "status_text": {
-    "en": "Works (baseline without hooks due 5 Dec)",
-    "tr": "Çalışıyor (kancasız taban 5 Aralık'ta)"
+    "en": "Partial (the independent reader is new, 27 Dec)",
+    "tr": "Kısmen (bağımsız okuyucu yeni, 27 Aralık)"
    },
    "yardstick": {
-    "en": "Claims that do not hold: caught, and reaching the operator",
-    "tr": "Tutmayan iddia: yakalanan ve operatöre ulaşan"
+    "en": "Sentences in finished answers that the conversation's own record does not bear out",
+    "tr": "Biten cevaplarda, konuşmanın kendi kaydının doğrulamadığı cümleler"
    },
    "measured": {
-    "en": "15 caught in 1,370 turns; 1 of the operator's 74 corrections was of this kind.",
-    "tr": "1.370 turda 15 yakalandı; operatörün 74 düzeltmesinin 1'i bu türden"
+    "en": "The mechanical check alone raised no alarm on 24 answers, 11 of which held a sentence that misleads. With the independent reader, the same 16 answers went from 16 such sentences to 7, and from 3 that change a decision to 0.",
+    "tr": "Mekanik denetim tek başına 24 cevapta hiç alarm vermedi; 11'inde yanıltan bir cümle vardı. Bağımsız okuyucuyla aynı 16 cevapta böyle cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi."
    },
-   "measured_on": "2026-11-11",
-   "evidence": "the author's record before 7 Nov 2026"
+   "measured_on": "2026-12-27",
+   "evidence": "bench/refute/README.md"
   },
   {
    "id": 9,

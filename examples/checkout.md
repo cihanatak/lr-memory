@@ -67,6 +67,8 @@ The three reports were written for this example. Their counts tell us nothing ab
 
 </details>
 
+**Reproduced on 27 December 2026** with LR Memory 0.3.6, COL 0.3.0 and Mind 0.1.0 ([`f014376`](https://github.com/cihanatak/lr-memory/commit/f0143761dabf0c503c53aaaddc2a22b7971e21ad)). The output matched on Python 3.12 and 3.13. [See the test run and the separate reader evaluation](README.md#verified-with-col-030).
+
 ## Run it yourself
 
 One script calls the three plugins separately. The conversation, code change and repair are scripted. The retrieval, tests, Stop decisions and log counts run on your machine. No Claude account, model call or API key is needed.
@@ -96,7 +98,7 @@ Review the linked plugin’s requirements and data use. Pick the command for the
 - [COL](https://github.com/cihanatak/lr-memory/tree/main/plugins/col) · `/plugin install col@living-runtime`
 - [Mind](https://github.com/cihanatak/lr-memory/tree/main/plugins/mind) · `/plugin install mind@living-runtime`
 
-The recorded run uses LR Memory 0.3.6, COL 0.2.4 and Mind 0.1.0. The marketplace follows the live repository. LR Memory’s optional sleep feature uses a model. This demo never runs it.
+The marketplace follows the live repository. LR Memory’s optional sleep feature and COL’s optional independent reader use a model. This demo runs neither.
 
 </details>
 
