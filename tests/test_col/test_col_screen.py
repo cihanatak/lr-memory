@@ -317,10 +317,275 @@ def test_a_long_turn_is_read_quickly(app):
     calls += [{"name": "Write", "input": {"file_path": str(app / "a.html"), "content": page}, "at": iso(50), "done": iso(51)},
               {"name": "Bash", "input": {"command": f"cat > a.html <<E\n{page}\nE\n" + "a<<b;" * 20000}, "at": iso(60),
                "done": iso(61)}]
+    (app / "real.py").write_text("open('a.css', 'w')\n" + "words of a script " * 3000)
+    calls += [{"name": "Bash", "input": {"command": f"python real.py --step {i}"}, "at": iso(70 + i), "done": iso(71 + i),
+               "cwd": str(app)} for i in range(400)]
+    calls += [{"name": "Bash", "input": {"command": t}, "at": iso(480), "done": iso(481)} for t in (
+        "cp " + "-r " * 60000 + "(", "do cp a " * 2500 + "(",
+        "cat > a.md <<E\n" + "If it fails then copy the folder and then install the package again, " * 900 + "(end)\nE\nnode x.js")]
     began = time.time()
     screen.unseen({"calls": calls, "user_at": iso(0)}, str(app))
     handover.told("not a page " * 20000)
     assert time.time() - began < 8
+
+
+def test_a_page_copied_to_where_it_is_served_is_judged_by_the_page_it_came_from(tmp_path, app):
+    """A page built again and copied to where it is published was asked about, for nothing."""
+    out = tmp_path / "served"
+    out.mkdir()
+    shutil.copy(app / "index.html", out / "index.html")
+    (app / "index.html").write_text("<canvas id=k>", encoding="utf-8")  # the source was rebuilt since; its bytes differ
+    os.utime(app / "index.html", (T0 + 50, T0 + 50))
+    touch(out / "index.html", 201)
+    a, o = app.as_posix(), out.as_posix()
+    for command in (f"cp {a}/index.html {o}/index.html", f'cd {a} && cp "index.html" "{o}/index.html" && echo ok',
+                    f"for f in index.html; do cp {a}/$f {o}/$f; done", f"cp {a}/index.html {o}/index.html 2>/dev/null; ls {o}",
+                    f"cp {a}/index.html {o}/index.html && python - <<'E'\nprint(1)\nE"):
+        assert unseen(tmp_path, [LOOK, shell(command)]) == "", command
+    assert unseen(tmp_path, [LOOK, shell(f"cp {a}/index.html {o}/index.html && sed -i s/a/b/ {o}/index.html")]) == "index.html"
+    assert unseen(tmp_path, [LOOK, shell(f"cp {a}/page.txt {o}/index.html")]) == "index.html"  # it came from no page
+    touch(app / "index.html", 201)  # the page itself is new work: it is the one that is named
+    turn = common.turn(write(tmp_path / "proj" / f"{SESSION}.jsonl", rows([LOOK, shell(f"cp {a}/index.html {o}/index.html")])))
+    assert [os.path.realpath(app / "index.html")] == list(screen.unseen(turn))
+
+
+@pytest.mark.parametrize("command", [
+    '"C:/Program Files/Python312/python.exe" patch.py src/menu.js', "PY=C:/Python312/python.exe; $PY patch.py src/menu.js",
+    "PY=C:/Python312/python.exe; \"$PY\" - <<'E'\nopen('src/menu.js','w')\nE", "./patch.sh src/menu.js",
+    "uv run patch.py src/menu.js", 'codex exec --full-auto "fix the menu in src/menu.js"',
+    "awk -i inplace '{print}' src/menu.js", 'grep -rl menu src | while read f; do sed -i s/a/b/ "$f"; done',
+    "$y = @'\n// it's\n'@\n$y | Set-Content src/menu.js\nWrite-Host 'ok'",
+    "foreach ($f in Get-ChildItem src/*.js) { $t = Get-Content $f -Raw; Set-Content $f $t }"])
+def test_every_ordinary_way_to_write_a_page_counts(tmp_path, app, command):
+    """0.4.0 knew only a bare `python`, `node` or `sed`."""
+    touch(app / "src/menu.js", 201)
+    for tool in ("Bash", "mcp__terminal__run_in_terminal"):
+        assert unseen(tmp_path, [LOOK, (200, tool, {"command": command})], cwd=app) == "menu.js", tool
+
+
+@pytest.mark.parametrize("command", [
+    "npm run build -- src/menu.js", "python -m http.server 8000 --directory src", "python -m pytest src/menu.js", "npm run dev",
+    "PY=1; echo src/menu.js", "uv run pytest src/menu.js", "npm run pretty -- src/menu.js", "python -m djlint --reformat src/menu.js",
+    "uv run python -m black src/menu.js", "$PRETTIER --write src/menu.js", "./scripts/check.sh src/menu.js",
+    '"$CHROME" --headless --screenshot src/menu.js', "./node_modules/.bin/prettier.cmd --write src/menu.js", "cat 'C:/x/python.exe' src/menu.js"])
+def test_a_command_that_only_serves_builds_or_tests_does_not(tmp_path, app, command):
+    touch(app / "src/menu.js", 201)
+    assert unseen(tmp_path, [LOOK, shell(command)], cwd=app) == ""
+
+
+@pytest.mark.parametrize("name, text, reads", [
+    ("fix.py", "p = 'src/menu.js'; open(p, 'w').write(t)", True), ("fix.sh", "sed -i s/a/b/ src/menu.js", True),
+    ("seed.py", "for d in ('src', 'docs'): open('/tmp/log.txt', 'w').write(d)", False),
+    ("links.py", "print(open('src/menu.js').read().count('href'))", False), ("check.sh", "grep -L title src/menu.js > /tmp/x.txt", False),
+    ("server.mjs", "createServer((q, r) => r.end(readFileSync('src/menu.js')))", False),
+    ("build.py", "Path('src/menu.js').write_text(t)", False)])
+def test_a_script_on_disk_counts_when_it_writes_and_is_no_chore(tmp_path, app, name, text, reads):
+    """git, a formatter or the user touched the page while a check or a server ran that only mentions it."""
+    touch(app / "src/menu.js", 201)
+    (app / name).write_text(text)
+    run = {"py": "python", "sh": "bash", "mjs": "node"}[name.rsplit(".")[-1]]
+    assert unseen(tmp_path, [LOOK, shell(f"git pull && {run} {name}")], cwd=app) == ("menu.js" if reads else "")
+
+
+def test_a_script_typed_in_one_call_and_run_in_the_next_is_read(tmp_path, app):
+    touch(app / "src/menu.js", 201)
+    typed = shell("cat > \"$T/fix_7.py\" <<'E'\np='src/menu.js'; open(p,'w').write(t)\nE", 150)
+    assert unseen(tmp_path, [LOOK, typed, shell("python $T/fix_7.py")], cwd=app) == "menu.js"
+    assert unseen(tmp_path, [LOOK, typed, shell("python other.py")], cwd=app) == ""
+    (app / "old_fix.py").write_text("p = 'src/menu.js'; open(p, 'w').write(t)")  # one that is older than the turn
+    assert unseen(tmp_path, [LOOK, shell("python old_fix.py")], cwd=app) == "menu.js"
+    assert unseen(tmp_path, [LOOK, shell("cat old_fix.py")], cwd=app) == ""
+
+
+def test_a_draft_written_in_the_temporary_folder_and_copied_in_is_new_work(tmp_path, app, monkeypatch):
+    """The page came from no project, so nothing would name it but the copy."""
+    temp = tmp_path / "temp"
+    (temp / "scratchpad").mkdir(parents=True)
+    monkeypatch.setattr(screen.tempfile, "gettempdir", lambda: str(temp))
+    draft, a = temp / "scratchpad" / "style.css", app.as_posix()
+    touch(draft, 200, "b{color:red}")
+    touch(app / "style.css", 203, "b{color:red}")
+    made = (199, "Write", {"file_path": str(draft), "content": "b{color:red}"})
+    copy, by_hand = f"cp {draft.as_posix()} {a}/style.css", f"python - <<'E'\nshutil.copy('{draft.as_posix()}', '{a}/style.css')\nE"
+    for steps in ([made, shell(copy, 202)], [made, shell(by_hand, 202)]):
+        assert unseen(tmp_path, [LOOK, *steps]) == "style.css"
+    touch(draft, 50, "b{color:red}")  # it was there, and looked at, before
+    assert unseen(tmp_path, [LOOK, shell(copy, 202)]) == ""
+    draft.unlink()  # a file made for the copy and thrown away
+    assert unseen(tmp_path, [LOOK, shell(f"make > {draft.as_posix()} && {copy} && rm {draft.as_posix()}", 202)]) == "style.css"
+
+
+def test_a_copy_that_is_changed_later_and_a_published_page_count(tmp_path, app, monkeypatch):
+    touch(app / "page.html", 210, "<b>filled")
+    fill = [shell("cp index.html page.html", 200), shell("python fill.py", 209)]
+    assert unseen(tmp_path, [LOOK, *fill], cwd=app) == "page.html"
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(screen.tempfile, "gettempdir", lambda: str(temp))
+    page = temp / "report.html"
+    touch(page, 201, "<h1>")
+    made = (200, "Write", {"file_path": str(page), "content": "<h1>"})
+    assert unseen(tmp_path, [LOOK, made]) == ""  # saved to be read
+    for name, inp in (("mcp__claude-artifacts__publish_files", {"files": [{"as": "index.html", "path": str(page)}]}),
+                      ("SendUserFile", {"files": [str(page)]})):
+        assert unseen(tmp_path, [LOOK, made, (210, name, inp)]) == "report.html", name  # given to the user
+
+
+def test_a_folder_that_was_copied_is_new_unless_a_build_made_it(tmp_path, app):
+    for folder, new in (("dist", ""), ("themes/dark", "theme.css")):
+        (app / folder).mkdir(parents=True)
+        touch(app / folder / "theme.css", 50, "a{b:c}")
+        (app / "public").mkdir(exist_ok=True)
+        touch(app / "public" / "theme.css", 200.5, "a{b:c}")
+        for command in (f"cp -r {folder}/. public/", f"cp {folder}/*.css public/"):
+            assert unseen(tmp_path, [LOOK, shell(command)], cwd=app) == new, command
+
+
+def test_a_draft_edited_in_an_ignored_folder_and_copied_out_is_new_work(tmp_path, app):
+    subprocess.run(["git", "init", "-q"], cwd=app, check=True)
+    (app / ".gitignore").write_text("gen/")
+    (app / "gen").mkdir()
+    touch(app / "gen" / "a.html", 200, "<h1>x")
+    touch(app / "a.html", 210, "<h1>x")
+    edit = (199, "Edit", {"file_path": str(app / "gen" / "a.html"), "old_string": "y", "new_string": "x"})
+    assert unseen(tmp_path, [LOOK, edit, shell("cp gen/a.html a.html", 209)], cwd=app) == "a.html"
+    assert unseen(tmp_path, [LOOK, shell("node gen.js && cp gen/a.html a.html", 209)], cwd=app) == ""  # made from the sources
+
+
+def test_a_script_that_only_reads_the_page_or_a_field_called_style_is_no_screen(tmp_path, app):
+    for n, (text, screen_) in enumerate({
+            "const token = document.querySelector('meta[name=csrf]').content; fetch(u, { headers: { token } })": False,
+            "export const image = (o) => load(o.style, o.size)": False,
+            "const fs = require('fs')\nel.innerHTML = ''": False, "const args = process.argv.slice(2)\nel.innerHTML = ''": False,
+            "// checked with playwright\nhud.classList.add('x')": True, "const v = math.evaluate(s); out.textContent = v": True,
+            "this.menuTarget.hidden = !this.menuTarget.hidden": True, "Object.assign(k.style, { left: '4px' })": True,
+            "document.querySelector('#m').hidden = true": True}.items()):
+        f = app / "src" / f"f{n}.js"
+        touch(f, 201, text)
+        got = unseen(tmp_path, [LOOK, (200, "Write", {"file_path": str(f), "content": text})])
+        assert got == (f.name if screen_ else ""), text
+
+
+def test_what_draws_and_what_drives_a_browser(tmp_path, app):
+    draws = {"menu-d.html": "<b>x", "game-story.html": "<b>x", "theme-setup.css": "b{}",
+             "src/one.js": "if (typeof module !== 'undefined') { const fs = require('fs') }\nk.classList.add('x')", "src/a.js": "document.querySelector('#m').replaceChildren(...list)",
+             "src/b.js": "m.style.setProperty('--w', w + 'px')", "src/c.js": "export function draw(c) { c.beginPath(); c.arc(x, y, r, 0, 7) }"}
+    drives = {"tools/walk.mjs": "await page.evaluate(() => document.body.classList.add('x'))", "shot.mjs": "import { chromium } from 'file:///C:/npm/playwright/index.mjs'; "
+              "document.body.style.zoom = 1", "dist/page.html": "<b>x", "src/x.d.ts": "querySelector("}
+    for n, (name, text) in enumerate([*draws.items(), *drives.items()]):
+        (app / name).parent.mkdir(exist_ok=True)
+        touch(app / name, 201, text)
+        got = unseen(tmp_path, [LOOK, (200, "Write", {"file_path": str(app / name), "content": text})])
+        assert got == (os.path.basename(name) if n < len(draws) else ""), name
+
+
+def test_a_space_in_a_text_is_seen_and_an_indent_is_not(tmp_path, app):
+    f = app / "index.html"
+    touch(f, 201)
+    edit = lambda a, b: [LOOK, (200, "Edit", {"file_path": str(f), "old_string": a, "new_string": b})]  # noqa: E731
+    assert unseen(tmp_path, edit("<b>herşey</b>", "<b>her şey</b>")) == "index.html"
+    for a, b in (("  <b>x</b>", "      <b>x</b>\n"), ("a{b:c}", "a { b: c }"), ("<B on={go}>Go</B>", "<B\n  on={go}\n>\n  Go\n</B>")):
+        assert unseen(tmp_path, edit(a, b)) == "", b
+
+
+def test_a_picture_that_came_before_a_later_step_failed_is_a_look():
+    call = {"name": "mcp__Claude_Browser__browser_batch", "input": {}, "failed": True}
+    assert not screen.looked(call) and screen.looked({**call, "image": True})
+
+
+def test_the_bytes_of_a_built_page_are_no_new_work_wherever_they_go(tmp_path, app):
+    subprocess.run(["git", "init", "-q"], cwd=app, check=True)
+    (app / ".gitignore").write_text("one.html")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "package.json").write_text("{}")
+    touch(app / "one.html", 200, "<html>all of it")
+    touch(home / "one.html", 202, "<html>all of it")
+    move = f"cd {app.as_posix()} && python - <<'E'\nshutil.copy('one.html', '{home.as_posix()}/one.html')\nE"
+    assert unseen(tmp_path, [LOOK, shell(move)]) == ""
+    touch(home / "one.html", 202, "<html>all of IT")
+    assert unseen(tmp_path, [LOOK, shell(move)]) == "one.html"
+
+
+def test_a_picture_from_a_file_shows_the_page_as_it_was_when_the_file_was_written(tmp_path, app):
+    """Pictures taken before the last change and sent to the user after it had counted as a look."""
+    touch(app / "src/menu.js", 201)
+    shot = tmp_path / "shot.png"
+    for tool, inp in (("SendUserFile", {"files": [str(shot)]}), ("Read", {"file_path": str(shot)})):
+        step = (300, tool, inp, True)
+        touch(shot, 150, "png")
+        assert unseen(tmp_path, [script(app), step]) == "menu.js", tool
+        touch(shot, 250)
+        assert unseen(tmp_path, [script(app), step]) == "", tool
+    shot.unlink()  # gone by now: the call is all there is to go by
+    assert unseen(tmp_path, [script(app), step]) == ""
+
+
+def test_not_tried_on_a_real_phone_is_no_word_on_the_screen():
+    """It says that the page was tried on something else."""
+    for words in ("Oyun bitti. Sesi kimse dinlemedi, oyun gerçek telefonda denenmedi.", "Done. Not tested on a real phone.",
+                  "Sunucu hâlâ kontrol edilmedi."):
+        assert not handover.told(words), words
+    for words in ("Menü hazır; telefonda denemedim.", "Düzelttim. Son hâline bakmadım."):
+        assert handover.told(words), words
+    assert not handover.hands_over("Kurulum yavaş. Dosyalar şu anda açılıyor, takılma yok.")
+    assert handover.hands_over("Yeniden açtım, oyun şu an çalışıyor.")
+
+
+@pytest.mark.parametrize("words", [
+    "Bu son hâli oyuncular denemedi.", "Klavye ve ekran okuyucuyla denemedim.", "Nedeni görmeden düzeltme göndermeyeceğim.",
+    "Seçim ekranı oyuncuya çıktı ama süresi bitti, seçtiğini göremedim.", "Hataları düzelttim, son hâlinde hata görmedim.",
+    "Kapışmayı kimse görmedi: oraya varmadan kapattılar.", "Menüyü düzelttim. Son hâlini henüz kimse oynamadı.",
+    "Sayfa artık boş ekranda açılmıyor.", "Menüyü düzelttim. Sayfada başka bir şey yapmadım.",
+    "Düzelttim: telefonda menü açılmadığı için butonu öne aldım.", "Düzelttim: buton ekranda görünmediği için öne aldım.",
+    "Menüyü düzelttim. Gerçek bir telefonda denemedim.", "Fixed the menu. I haven't tried it on a real phone.",
+    "Ekranda kaydırma yapılmadığında menü açık kalıyor.", "Sebebine bakmadım, yalnız değeri düzelttim."])
+def test_what_others_did_not_do_or_see_is_no_word_on_the_screen(words):
+    """Among 100 real closing messages, 9 of the 24 that 0.4.0 misread were of this kind."""
+    assert not handover.told(words)
+
+
+@pytest.mark.parametrize("words", [
+    "Düzelttim, ama düzeltmelerden sonra oyunun içine yeniden bakamadım.", "Ekran görüntüsü alamadığım için gözle teyit edemedim.",
+    "Pencereye sürükle-bırak eklendi. Görünüm tarafı henüz gözden geçmedi.", "Animasyonu çalışırken izlemedim, süre tahmini.",
+    "Gmail'de nasıl durduğuna bakmadım.", "Sayfanın ekrandaki görünümü (bu ortamda tarayıcı yok).", "Son hâline kimse bakmadı.",
+    "Restyled. I haven't tested it on an actual phone, or anywhere else.", "Ekranda bakmadım.", "Düzelttim, ekranda sınanmadı.", "Ekran görüntüsünü almadım.", "Ekran görüntüsü çekmedim.",
+    "Düzelttim, ekran kontrolü yok.", "Göz kontrolü yapılmadı.", "Ekrana bakmış değilim.", "Ekrana bakmak sende.", "Bu sonuca kendim bakmadan güvenmiyorum.", "Düzelttim ama hiç bakmadık.", "Sonucu görmeden yazıyorum."])
+def test_what_the_assistant_did_not_see_is(words):
+    assert handover.told(words)
+
+
+@pytest.mark.parametrize("words, over", [
+    ("Sayaç dolunca raporu indirip okuyacağım.", False), ("Ekranlar temiz görünüyor. Koşu biter bitmez gönderiyorum.", False),
+    ("Doğrulama koşmadı; yeniden başlattım, yaklaşık 15 dakika sürer.", False), ("Yarısında durdum: iki sayfa eski.", False),
+    ("Yayın arka planda sürüyor.", False), ("Tablette ölçtüm: yarıda kesilen yazı yok.", True),
+    ("Oyun bitince puan tablosu açılıyor.", True), ("Gece gelince ışıklar yanıyor.", True), ("Bir akşam 15 dakika sürer.", True),
+    ("Oyun kaldığı yerden devam ediyor.", True), ("Menüyü düzelttim. Onayını bekliyorum.", True), ("Tamam. Sıradaki adım ses.", True),
+    ("Menüyü ekledim, ama iş henüz tamam değil.", False), ("Menüyü ekledim, görüntüleri şu an çekiyorum.", False), ("Adlar artık üç noktayla kısalıyor. Göndereyim mi?", True)])
+def test_what_waits_for_the_assistant_is_on_the_way_and_what_the_game_does_is_not(words, over):
+    assert handover.hands_over(words) is over
+
+
+@pytest.mark.parametrize("words, no", [
+    ("menüyü düzelt, ekran görüntüsüne gerek yok", True), ("tarayıcı açma", True), ("ekran görüntüsü alma sakın", True),
+    ("ekranı kontrol etme, ben ederim", True), ("Fix it, no screenshots please", True), ("no need to open a browser, just fix it", True),
+    ("Fix the header. No screenshots or browser checks.", True), ("Please no Playwright, it's slow here.", True),
+    ("There's no browser support for :has, use a class", False), ("No previews are shown on the card, fix that", False),
+    ("there is no visual feedback when I click save", False), ("The page has no screenshots section, add one", False),
+    ("bitince ekrana bakma işini unutma", False), ("tarayıcı açma izni verdim, menüyü düzelt", False),
+    ("sayfa açılmıyor: Error: no preview available", False)])
+def test_the_users_word_not_to_look_is_an_order_not_a_noun(words, no):
+    assert handover.declined(words) is no
+
+
+def test_a_command_full_of_copies_is_read_quickly():
+    began = time.time()
+    for text in ('python -c "x=' + '\\"ab\\"' * 20000 + "\nsed -i s/a/b/ a.css", "it's " * 40001 + "; sed -i s/a/b/ a.css",
+                 "@'\n" * 40000, "cp " + "a.css " * 40000, "cp a " * 40000, "cp '" * 50000, "cp " + "a" * 200000, "do cp a.css b.css; " * 10000):
+        screen.written_part(text)
+    for text in ("ekran " * 20000, "bitince " * 20000, "ama henüz " * 10000, "a" * 100000, "sayfa " + "x " * 60000 + "bakmadım"):
+        handover.told(text), handover.hands_over(text)
+    assert time.time() - began < 3
 
 
 @pytest.fixture
@@ -358,6 +623,39 @@ def test_a_look_after_the_block_opens_the_question_again_for_a_new_change(sessio
     again = rows([(950, "Read", {"file_path": "shot.png"}, True), script(app, "style.css", 980)], end=990)[1:]
     touch(app / "style.css", 981)
     assert "style.css" in session([feedback("COL: ..."), *again])
+
+
+def test_it_is_asked_three_times_a_turn_at_most_and_not_for_a_picture_file_written_again(session, app, tmp_path):
+    shot = tmp_path / "shot.png"
+    touch(shot, 50, "png")
+    touch(app / "style.css", 201)
+    assert session(rows([(100, "Read", {"file_path": str(shot)}, True), script(app, "style.css")], end=300))
+    touch(shot, 5000)  # nobody read the new one
+    assert session([say("Done. It is fixed.")]) == ""
+    for n, asked in ((1, True), (2, True), (3, False)):
+        again = rows([(1000 * n, "mcp__x__screenshot", {}, True), script(app, "style.css", 1000 * n + 50)], end=1000 * n + 90)[1:]
+        for r in again:  # the ids of a second turn's calls
+            for b in r["message"]["content"]:
+                b.update({k: f"{b[k]}-{n}" for k in ("id", "tool_use_id") if k in b})
+        touch(app / "style.css", 1000 * n + 51)
+        assert bool(session([feedback("COL: ..."), *again])) is asked, n
+
+
+def test_an_admission_covers_what_changed_before_it_and_no_more(session, app):
+    touch(app / "style.css", 201)
+    touch(app / "src/menu.js", 601)
+    steps = rows([LOOK, script(app, "style.css"), script(app, s=600)])
+    told = {"type": "assistant", "timestamp": iso(300), "message": {"content": [
+        {"type": "text", "text": "Restyled. I have not looked at it in a browser."}]}}
+    assert "(menu.js)" in session([*steps[:5], told, *steps[5:]])
+
+
+def test_the_state_that_0_4_0_left_is_read(session, app, col_data):
+    touch(app / "style.css", 201)
+    (col_data / "state").mkdir(parents=True, exist_ok=True)
+    (col_data / "state" / f"{SESSION}.json").write_text(json.dumps(
+        {"turn": iso(0), "blocks": 0, "screen_seen": True, "screen_asked": {"turn": iso(0), "look": T0 + 101}}), encoding="utf-8")
+    assert session(rows([LOOK, script(app, "style.css")])) == ""  # it was asked, and nobody has looked since
 
 
 def test_a_session_with_no_way_to_look_is_asked_once(session, app, col_data):

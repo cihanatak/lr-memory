@@ -27,18 +27,29 @@ ELSE = (r"(?!\s+(?:at\s+|through\s+)?(?:the\s+|a\s+|an\s+|your\s+)?(?:any\b|erro
 ACT = (r"(?:open(?:ed|ing)?|check(?:ed|ing)?|verif\w+|confirm(?:ed|ing)?|inspect(?:ed|ing)?|test(?:ed|ing)?|tr(?:y|ied|ying)|"
        r"run|ran|running|load(?:ed|ing)?|render(?:ed|ing)?|launch(?:ed|ing)?|start(?:ed|ing)?|judge|tell|take|took|taken|"
        r"taking|get|capture|exercis\w+|validat\w+|review(?:ed|ing)?|compar\w+|draw\w*|displayed|painted)\b")
+# "Not tried on a real phone" says that it was tried on something else: no word on the last change
 PAGE = (r"\b(?:screens?(?! readers?)|on-?screen|screenshots?|(?<!other )(?<!older )(?<!every )(?<!all )browsers?|pages?|rendered|visual(?:ly|s)?|"
         r"viewport|ui|interface|layout|site|app|game|storybook|dev server|preview|by eye|(?:my|own) eyes|in action|canvas|"
-        r"animations?|chrome|safari|firefox|iphone|ipad|android|phone|device|mobile|simulator|emulator|html|"
+        r"animations?|chrome|safari|firefox|(?<!real )(?<!actual )(?<!physical )(?:iphone|ipad|android|phone|device)|mobile|"
+        r"simulator|emulator|html|"
         r"in front of me|how (?:it|this|that|they) (?:looks?|renders?))\b")
 PAST = (r"(?:hasn't|has not|haven't|have not|wasn't|was not|weren't|were not|never|not yet|(?<!is )(?<!are )not)")
 SEEN = (r"(?:opened|checked|viewed|seen|looked at|tested|verified|inspected|reviewed|tried|previewed|exercised|confirmed|"
         r"been rendered|been drawn|been run|done)\b")
+TR_THING = (r"\b(?:ekran(?! okuyucu)\w*|görünüm\w*|görüntü\w*|görsel\w*|tarayıcı\w*|göz(?:le|ümle)?|sayfa\w*|arayüz\w*|resimle|"
+            r"(?<!gerçek )(?<!bir )(?<!android )(?<!akıllı )telefon\w*|son h[aâ]l\w*|h[aâ]li\w*)")
+TR_FAULT = r"(?<!hata )(?<!hatası )(?<!sorun )(?<!uyarı )(?<!fark )(?<!kusur )"
+TR_VERB = r"(?:bak|gör|dene|sına|aç|doğrula|incele|çalıştır|(?:kontrol|test|teyit) e[td]|gözden geç\w{0,2}|(?<=görüntüsü )(?:al|çek)|(?<=görüntüsünü )(?:al|çek))"
+# "-madım", "-madığım", and the passive when it ends the clause: "bakılmadı", not "açılmadığı için"
+TR_NOT = r"(?:[ıiuü]?[ln]m[ae](?:d[ıi]|m[ıi]ş)(?:t[ıi]r)?\b(?<!görünmedi)|(?:y?[ae])?m[ae](?:d[ıi][mk]\b|d[ıi]ğ[ıi]m|m[ıi]ş[ıi][mz]\b))"
+TR_CHECK = r"(?:kontrol|denetim|inceleme|doğrulama|sınama|deneme)\w*"
 TOLD = [re.compile(p, re.I) for p in (
     # I haven't looked; we never saw it on a phone; not seen in a browser
     SELF + NOT + r"\s+" + BETWEEN + SIGHT + ELSE,
     # I did not open the page; couldn't get a screenshot; not tested in a browser; I haven't run it
-    SELF + NOT + r"\s+" + BETWEEN + ACT + ELSE + r"(?:[^.!?\n]{0,80}?" + PAGE + r"|\s+(?:it|this|that|them)\b)",
+    SELF + NOT + r"\s+" + BETWEEN + ACT + ELSE + r"(?:[^.!?\n]{0,80}?" + PAGE + r"|\s+(?:it|this|that|them)\b"
+    r"(?!\s+(?:on|with)\s+(?:an?\s+|any\s+)?(?:real|actual|physical|screen readers?|nvda|voiceover)\b"
+    r"(?![^.!?\n]*\bor (?:anywhere|at all)\b)))",
     # the page has not been opened; the layout was never checked
     PAGE + r"[^.!?\n]{0,60}?\b" + PAST + r"\s+(?:yet\s+)?(?:been\s+)?(?:\w+ly\s+)?" + SEEN,
     # this hasn't been checked on screen; not visually verified
@@ -71,20 +82,31 @@ TOLD = [re.compile(p, re.I) for p in (
     r"\b(?:rather than|instead of|not)\b[^.!?\n]{0,60}?\bon(?: an?| the| my)?(?: real| actual)? screen\b",
     r"\bmy (?:own )?eyes\b[^.!?\n]{0,30}?\b(?:not|never|haven't)\b|\beyeball\w*\b[^.!?\n]{0,20}?\b(?:on|to|for) you\b",
     r"\bsince I can't\b",
-    # Turkish: ekrana bakmadım, tarayıcıda denenmedi, sonucu görmedim, bakmadan yazıyorum
-    r"\b(?:ekran\w*|görünüm\w*|görüntü\w*|görsel\w*|tarayıcı\w*|göz(?:le|ümle)|sayfa\w*|arayüz\w*|telefon\w*|h[aâ]li\w*)\s+"
-    r"(?:[^\s.!?,;]+\s+){0,6}?(?:(?:bak|gör|yap|dene|aç|doğrula|incele|çalıştır|kontrol e[td]|test e[td]|gözden geç\w{0,2})|"
-    r"(?<=görüntüsü )al)(?:[ıiuü]?[ln])?(?:y?[ae])?m[ae](?:d[ıi]|m[ıi]ş)\w*(?<!görünmedi)(?!\s+(?:hata|sorun|ol))",
-    r"^(?!.*\b(?:github|ci|derleme|test|günlük|log|kayıt|kaydı|sunucu)).*?(?<!hata )(?<!sorun )(?<!hatası )(?<!uyarı )"
-    r"(?<!fark )\b(?:bak(?:a)?mad[ıi][mk]|gör(?:e)?med[ıi][mk]|izle(?:ye)?med[ıi][mk]|"
-    r"bakmadan|görmeden|bakılmadı|görülmedi|izlenmedi)\b",
-    r"\b(?:ekran\w*|tarayıcı\w*|görsel\w*)\s+(?:[^\s.!?,;]+\s+){0,6}?(?:bakacağım|doğrulayacağım|kontrol edeceğim)")]
+    # Turkish: ekrana bakmadım, tarayıcıda denenmedi, sonucu görmedim, bakmadan yazıyorum. The verb says who: "-madım"
+    # and the passive are the assistant or nobody; "oyuncular denemedi" is about somebody else.
+    TR_THING + r"\s+(?:[^\s.!?,;]+\s+){0,6}?" + TR_FAULT + TR_VERB + TR_NOT + r"(?!\s+(?:hata|sorun|ol))",
+    TR_THING + r"\s+(?:[^\s.!?,;]+\s+){0,3}?" + TR_CHECK + r"\s+(?:\w+\s+)?(?:yap(?:[ae]?mad[ıi][mk]|ılmadı|ılamadı|mad[ıi]ğ[ıi]m)\b|yok\b)",
+    r"\b(?:ekrana|sayfaya|sonuca|görüntüye)\s+(?:\w+\s+)?(?:bakmış değil|bakmak (?:sende|sana))",
+    TR_THING + r"\s+(?:[^\s.!?,;]+\s+){0,4}?kimse\s+(?:bak|gör|aç)m[ae]d[ıi]\b|\bkimse\s+(?:ekran|sayfa|sonuc)\w*\s+(?:bak|gör)m[ae]d[ıi]\b",
+    r"\bgözden geçmedi\b|\b(?:nasıl\s+)?(?:durduğuna|göründüğüne|çalıştığına)\s+(?:\w+\s+)?bakmad[ıi][mk]\b|\bkendim\s+bakmadan\b",
+    r"\b(?:tarayıcı|ekran görüntüsü)\w*\s+(?:aracı\s+)?yok\b",
+    r"^(?!.*\b(?:github|ci|derleme|günlük|log|kayıt|kaydı|sunucu)).*?(?:^\W*|[,:;(]\s*|\b(?:ama|fakat|ve|ben|kendim|sonra|buna|ona|"
+    r"bunu|onu|içine|açıp)\s+)(?:(?:henüz|hiç|yeniden|tekrar|bir daha)\s+)*(?:bak[ae]?mad[ıi][mk]|gör[ae]?med[ıi][mk]|"
+    r"bakılmadı|görülmedi)\b|\bizle(?:ye)?med[ıi][mk]\b|\bizlenmedi\b",
+    r"\b(?:ekrana|sayfaya|sonuca|görüntüye|görüntüsüne|h[aâ]line|hiç)\s+(?:hiç\s+)?bakmadan\b|\b(?:sonucu|ekranda|sayfayı|h[aâ]lini)\s+(?:hiç\s+)?görmeden\b",
+    r"\b(?:ekran(?! okuyucu)\w*|tarayıcı\w*|görsel\w*)\s+(?:[^\s.!?,;]+\s+){0,6}?(?:bakacağım|doğrulayacağım|kontrol edeceğim)")]
 
 # The user said not to look, or will do it: "don't open a browser, I'll check it myself"
 DECLINED = re.compile(
-    r"\b(?:no|don't|do not|dont|without|skip|never)\b[^.!?\n]{0,30}?\b(?:browsers?|screenshots?|previews?|playwright|visual)\b"
+    r"\b(?:don't|do not|dont|without|skip|never)\b[^.!?\n]{0,30}?\b(?:browsers?|screenshots?|previews?|playwright|visual)\b"
+    r"|\bno need (?:to|for)\b[^.!?\n]{0,30}?\b(?:browsers?|screenshots?|previews?|playwright|visual)\b"
+    # "no screenshots please" opens a clause; "the page has no preview", "no browser support" are the bug
+    r"|(?:^|[.!?,;(\n]\s*|\bplease\s+|\band\s+)no\s+(?:browsers?|screenshots?|previews?|playwright|visual)\b"
+    r"(?!\s+(?:is|are|was|were|support|supports?|feedback|section|available|found|shown|errors?|changes?|differences?|effect))"
     r"|\bI(?:'ll| will| can)\s+(?:check|look|test|verify|view|review)\b[^.!?\n]{0,20}?\b(?:myself|it|this|that)\b"
-    r"|\b(?:tarayıcı\w*|ekran görüntüsü|ekrana)\s+(?:açma|alma|bakma|gerek yok)\b|\bben (?:bakarım|bakacağım|kontrol ederim)\b",
+    # "tarayıcı açma", not "tarayıcı açma izni"; the noun and the order are one word
+    r"|\b(?:tarayıcı|ekran|önizleme|sayfa)\w*\s+(?:görüntüsü\w*\s+)?(?:\w+\s+)?(?:açma|alma|bakma|kontrol etme)(?=\s*(?:$|[.,;!)\n]|sakın|lütfen|artık|hiç|ben\b|kral))"
+    r"|\b(?:tarayıcı|ekran|önizleme)\w*\s+(?:\w+\s+){0,2}?gerek yok\b|\bben (?:bakarım|bakacağım|bakıyorum|kontrol ederim)\b",
     re.I)
 
 # A message is taken to hand the work over unless it says otherwise: a list of verbs that mean "done" read 13 of 26 plain
@@ -98,15 +120,20 @@ UNDER_WAY = re.compile(
     r"|\b(?:not done yet|partial progress|first draft|work in progress)\b|\b(?:does not|doesn't|won't|neither)\b[^.!?\n]{0,30}?\b(?:yet|right now)\b"
     r"|\bstopp(?:ed|ing) (?:here|there)\b|\bstopped,? because\b"
     r"|\bnext,? I(?:'ll| will| need| have| am|'m)\b|\bI(?:'ll| will) (?:report|continue|carry on|come back|resume)\b"
-    r"|\b(?:bitmedi|bitmesini bekli\w*|bekliyorum|devam ediyor|iş yarım|yarım kaldı|yarı(?:da|sında)|bitince|sıradaki adım)\b"
-    r"|\b(?:derleme|kurulum|iş|koşu|ajan\w*|test\w*)\s+(?:hâlâ\s+|hala\s+)?sürüyor\b", re.I)
+    r"|\b(?:bitmedi|bitmesini bekli\w*|(?<!onayını )(?<!cevabını )(?<!yanıtını )(?<!kararını )(?<!bildirimini )bekliyorum|devam ediyorum|iş yarım|yarım kaldı|(?:tamam|bitmiş) değil|(?:yarıda|yarısında) (?:kald|kalm|kest|kesild|dur|iptal)\w*)\b"
+    r"|\b(?:derleme|kurulum|iş|koşu|yayın|ajan\w*|test\w*|sınama)\s+(?:arka planda\s+)?(?:hâlâ\s+|hala\s+)?(?:sürüyor|devam ediyor)\b"
+    # "bitince yazacağım", "gelince devam ediyorum": what the assistant will do then, not what the page does
+    r"|\b(?:bitince|bittiğinde|biter bitmez|gelince|geldiğinde|gelir gelmez|dolunca|tamamlanınca|sonuçlanınca|inince)\b[^.!?\n]{0,90}?"
+    r"\w(?:acağım|eceğim|acağız|eceğiz|[ıiuü]yoru[mz])\b"
+    r"|\b(?:başlattım|koşuyor|çalışıyor|yayınlıyorum|derliyorum)\b[^.!?\n]{0,60}?\bsür(?:er|ecek)\b"
+    r"|\bşu an(?:da)?\s+(?:\w+\s+){0,2}?\w+[ıiuü]yoru[mz]\b|\bşu an(?:da)?\s+(?:\w+\s+)?(?:açıl|kurul|derlen|yüklen|in|indiril|hazırlan|üretil|koş|sınan)(?:ıyor|iyor|uyor|üyor)\w*", re.I)
 WILL = re.compile(r"\bI(?:'ll| will)\b", re.I)
 WHEN = re.compile(r"\b(?:once|when|as soon as|after|then)\b", re.I)
 YOURS = re.compile(r"\b(?:if|let me know|you want|you'd like|say the word|tell me|send me|you)\b", re.I)
-QUESTION = re.compile(r"[^.!?\n]*\?+")
+QUESTION = re.compile(r"(?<![^.!?\n])[^.!?\n]*\?+")  # from the start of a sentence only: 100 KB without a stop hung here
 # words that call visible work done, besides the ones every claim is read with
 SHOWN = re.compile(r"\b(?:restyled|redesigned|moved|adjusted|tweaked|aligned|centered|centred|resized|reworked|replaced|"
-                   r"rebuilt|improved|polished|styled|redid|made)\b|\b(?:is|are) now\b|\bnow\s+\w+s\b"
+                   r"rebuilt|improved|polished|styled|redid|made)\b|\b(?:is|are) now\b|\bnow\s+\w+s\b|\bartık\b"
                    r"|\b(?:taşıdım|yaptım|hizaladım|küçülttüm|büyüttüm|yeniledim|ayarladım|\w{3,}(?:ildi|ıldı|uldu|üldü|"
                    r"[eaıiuü]nd[ıiuü]))\b", re.I)
 

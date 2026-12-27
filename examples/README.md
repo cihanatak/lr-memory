@@ -32,11 +32,13 @@ Free shipping starts at 50. The tests check 49, 50 and 51. Changing `>=` to `>` 
 
 The script runs real Python tests, edits the file and feeds a synthetic conversation to the [COL Stop hook](../plugins/col/scripts/col/hooks.py). It checks the hook response and the audit log. **COL catches the stale report. The test rerun catches the bug.** The script performs the repair. No model generated the messages.
 
-### Verified with COL 0.4.0
+### Verified with COL 0.4.1
 
-On 27 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
+On 28 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`eb254e2`](https://github.com/cihanatak/lr-memory/commit/eb254e2859a114bdf1dbb124847219ea650e2688). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
 
-The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52133345035) passed **258 tests in each of six configurations** across Linux, macOS and Windows.
+The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52173082393) passed **370 tests in each of six configurations** across Linux, macOS and Windows.
+
+[Screen check replay](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.md#what-was-measured-and-what-was-left-out) · In a separate replay of 2,783 turns from the author’s own work (seven weeks, mostly browser games), two models reviewing cases blind judged 6 of 7 prompts warranted with COL 0.4.1, up from 4 of 8 with 0.4.0. The remaining prompt followed a metadata edit. The same turns informed the fix, so precision on new work is unknown. The replay did not measure whether agents actually looked at the screen when prompted. On 40 held-out closing messages, the judges agreed on 39 and both versions matched their verdict on 35. On the 97 messages used for tuning, matches rose from 73 to 84.
 
 ### What if the number is real but describes the wrong thing?
 

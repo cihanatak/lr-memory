@@ -132,12 +132,20 @@ def load_state(session: str) -> dict:
 def save_state(session: str, state: dict) -> None:
     f = _state(session)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    text, part = json.dumps(state, ensure_ascii=False), f.with_suffix(f".{os.getpid()}.tmp")
+    part.write_text(text, encoding="utf-8")
+    try:
+        os.replace(part, f)  # whole or not at all
+    except OSError:  # Windows: something else has the old file open for a moment
+        try:
+            f.write_text(text, encoding="utf-8")
+        finally:
+            part.unlink()
 
 
 def prune_state(days: float = STATE_DAYS) -> None:
     cutoff = time.time() - days * 86400
-    for f in (DATA / "state").glob("*.json"):
+    for f in (DATA / "state").glob("*.*"):
         try:
             if f.stat().st_mtime < cutoff:
                 f.unlink()

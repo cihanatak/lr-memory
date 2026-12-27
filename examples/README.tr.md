@@ -32,11 +32,13 @@ Kargo, tutar 50 veya üzerindeyse ücretsiz. Testler 49, 50 ve 51’i kontrol ed
 
 Demo gerçek Python testlerini çalıştırıyor, dosyayı değiştiriyor ve örnek bir konuşmayı [COL’un Stop kancasına](../plugins/col/scripts/col/hooks.py) veriyor. Kancanın yanıtı ve denetim kaydı ayrı ayrı kontrol ediliyor. **COL eski sonucu fark ediyor. Hatayı yeniden çalıştırılan test buluyor.** Düzeltmeyi demo betiği yapıyor. Ajan mesajları önceden yazıldı, dil modeli çalıştırılmadı.
 
-### COL 0.4.0 ile doğrulama
+### COL 0.4.1 ile doğrulama
 
-27 Aralık 2026’da [`7184c16`](https://github.com/cihanatak/lr-memory/commit/7184c1667985d54aa92a39cfce201b0d1ebe8967) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
+28 Aralık 2026’da [`eb254e2`](https://github.com/cihanatak/lr-memory/commit/eb254e2859a114bdf1dbb124847219ea650e2688) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
 
-[Depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52133345035) **258’i de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+[Depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52173082393) **370’i de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+
+[Ekran denetimi deneyi](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.tr.md) · Yazarın yedi haftalık çalışmasından, çoğu tarayıcı oyunlarına ait 2.783 tur ayrı bir deneyde yeniden oynatıldı. Kör değerlendirme yapan iki model, COL 0.4.0’ın 8 sorusundan 4’ünü, 0.4.1’in 7 sorusundan 6’sını yerinde buldu. Gereksiz soru bir üst bilgi değişikliğinden sonra geldi. Düzeltmede aynı turlar kullanıldığı için yeni işlerdeki isabet oranı bilinmiyor. Ajanların sorudan sonra ekrana bakıp bakmadığı ölçülmedi. Ayrı tutulan 40 kapanış mesajının 39’unda modeller uzlaştı. İki sürüm de bunların 35’inde aynı kararı verdi. Düzeltmede kullanılan 97 mesajda ise eşleşme sayısı 73’ten 84’e çıktı.
 
 ### Peki sayı doğruysa ama başka bir şeyi anlatıyorsa?
 
