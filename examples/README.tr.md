@@ -2,6 +2,8 @@
 
 [Living Runtime](https://github.com/cihanatak/lr-memory) · **Claude Code için COL** · [English](README.md)
 
+[**Üç eklentiyi bir arada gör**](checkout.tr.md) · Dünkü kargo kararından bugünkü test raporuna kadar LR Memory, COL ve Mind’ı aynı örnekte incele. Sonuçlara bakmak için kurulum gerekmiyor.
+
 Üç test geçiyor. Ardından `total >= 50` koşulundan tek karakter siliniyor. Ajan hâlâ **“Üç test de geçti”** diyebilir mi?
 
 ![Üç test geçtikten sonra ücretsiz kargo koşulu değişiyor. COL eski test sonucunu fark ediyor. Yeniden çalıştırılan test, tutar 50 olduğunda hata veriyor. Düzeltmeden sonraki koşuda üç test de geçiyor.](col-demo.gif)

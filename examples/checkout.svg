@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 345" width="1000" height="345" role="img" aria-labelledby="title desc">
+  <title id="title">Living Runtime for Claude Code</title>
+  <desc id="desc">One character disappears in cart.py. Does an order of exactly 50 still get free shipping?</desc>
+  <defs>
+    <linearGradient id="navy" x2="1" y2=".65">
+      <stop stop-color="#0a202c"/><stop offset="1" stop-color="#0d1526"/>
+    </linearGradient>
+    <pattern id="grid" width="29" height="29" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.35" fill="#385263"/>
+    </pattern>
+    <g id="parcel" stroke="#94b2c3" stroke-width="3.6" stroke-linejoin="round">
+      <path d="M0 -42 46 -21 0 1 -46 -21Z" fill="#20394a"/>
+      <path d="M-46 -21V31L0 54V1Z" fill="#193040"/>
+      <path d="M46 -21V31L0 54V1Z" fill="#10202e"/>
+      <path d="M-21 -32 24 -10V9" fill="none"/>
+      <path d="M-35 18 -18 26" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="1000" height="345" rx="22" fill="url(#navy)"/>
+  <rect width="490" x="490" y="3" height="340" rx="22" fill="url(#grid)" opacity=".72"/>
+  <path d="M42 35V65H62" fill="none" stroke="#5ef2c0" stroke-width="8"/>
+  <path d="M65 53V35H80Q98 43 80 52H73L88 68" fill="none" stroke="#edf8ff" stroke-width="7" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="700">
+    <text x="111" y="63" fill="#f3f8ff" font-size="35" letter-spacing="-.5">Living Runtime</text>
+    <text x="951" y="61" fill="#aed1dd" font-size="26" text-anchor="end">Claude Code</text>
+  </g>
+  <path d="M40 94H958" stroke="#2c4756" stroke-width="2"/>
+  <g font-family="ui-monospace, 'DejaVu Sans Mono', monospace">
+    <text x="43" y="142" font-size="29" fill="#a0bfce">cart.py</text>
+    <rect x="286" y="165" width="31" height="58" rx="5" fill="#753d33"/>
+    <g font-size="47" font-weight="bold">
+      <text x="41" y="209" fill="#ffad7b">−</text>
+      <text x="89" y="209" fill="#f7fafd" xml:space="preserve">total &gt;<tspan fill="#ffd3ab">=</tspan> 50</text>
+      <text x="41" y="286" fill="#65efc3">+</text>
+      <text x="89" y="286" fill="#f7fafd" xml:space="preserve">total &gt; 50</text>
+    </g>
+    <path d="M487 118V306" stroke="#2c4756" stroke-width="2"/>
+    <use href="#parcel" x="578" y="193"/>
+    <use href="#parcel" x="900" y="193"/>
+    <g stroke="#67f1c6" stroke-width="4" stroke-linejoin="round">
+      <path d="M739 115 799 143 739 172 679 143Z" fill="#236154"/>
+      <path d="M679 143V210L739 240V172Z" fill="#13453e"/>
+      <path d="M799 143V210L739 240V172Z" fill="#0d2a2f"/>
+      <path d="M711 128 771 156V181M695 193 716 203" stroke-linecap="round" fill="none"/>
+    </g>
+    <rect x="682" y="255" width="114" height="55" rx="27.5" fill="#65efc3"/>
+    <g font-size="38" text-anchor="middle" font-weight="bold">
+      <text x="578" y="295" fill="#b6c9d8">49</text>
+      <text x="739" y="296" fill="#0b282a">50</text>
+      <text x="900" y="295" fill="#b6c9d8">51</text>
+    </g>
+  </g>
+</svg>

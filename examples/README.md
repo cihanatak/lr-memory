@@ -2,6 +2,8 @@
 
 [Living Runtime](https://github.com/cihanatak/lr-memory) · **COL for Claude Code** · [Türkçe](README.tr.md)
 
+[**Try the three-part checkout example**](checkout.md) · Start with yesterday’s shipping rule and see how LR Memory, COL and Mind handle one change. No setup needed to explore the results.
+
 Three tests pass. Then one character disappears from `total >= 50`. Can the agent still say **“All 3 tests passed”**?
 
 ![Three tests pass, then an edit changes the shipping threshold. COL flags the stale result. The rerun fails at 50. A fix and a fresh run support the original claim.](col-demo.gif)
