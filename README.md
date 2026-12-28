@@ -4,11 +4,17 @@
 
 [![tests](https://github.com/cihanatak/lr-memory/actions/workflows/tests.yml/badge.svg)](https://github.com/cihanatak/lr-memory/actions/workflows/tests.yml)
 
-[Türkçe](README.tr.md)
+[Türkçe](README.tr.md) · [**Try the offline Python demo**](https://github.com/cihanatak/lr-memory/blob/b1ae4fb6721403f5191a2e678156adb0e620e685/examples/checkout.md) · [Install plugins](#install)
 
-**Claude's answer, checked against what actually happened. Yesterday's session, remembered today.**
+**Three tests passed. Then someone changed `>= 50` to `> 50`. Would you ship it?**
 
-Two plugins for Claude Code, each with the difference it made measured next to it:
+In the checkout example, **LR Memory** finds the earlier decision that an order of exactly 50 qualifies for free shipping.
+**COL** (Cognitive Operating Loop) flags the test report because it predates the edit. Rerunning the tests reveals the bug at 50.
+**Mind** counts [three reports checked and one flagged](https://github.com/cihanatak/lr-memory/blob/b1ae4fb6721403f5191a2e678156adb0e620e685/examples/living-runtime-output.txt).
+
+The demo uses scripted messages and real Python tests. Once downloaded, it runs offline without a Claude account, an API key or a plugin installation.
+
+## Pilot results for COL and LR Memory
 
 | | Claude Code alone | With the plugin |
 | --- | --- | --- |
@@ -22,13 +28,31 @@ Two plugins for Claude Code, each with the difference it made measured next to i
 The samples are small and the author's own; every page linked says how it was measured, what it does not show and what
 was tried and dropped.
 
-```
+## Install
+
+Add the marketplace once in Claude Code.
+
+```text
 /plugin marketplace add cihanatak/lr-memory
-/plugin install col@living-runtime
-/plugin install lr-memory@living-runtime
 ```
 
-Restart Claude Code after installing, since hooks are loaded when it starts.
+Install just the plugins you need. For both memory and verification, run the first two commands in the table. Mind is optional.
+
+| Plugin | What it does | Command |
+| --- | --- | --- |
+| [LR Memory](plugins/lr-memory/README.md) | Retrieves earlier decisions and their sources | `/plugin install lr-memory@living-runtime` |
+| [COL](plugins/col/README.md) | Checks claims against tool output, including the latest test run | `/plugin install col@living-runtime` |
+| [Mind](plugins/mind/README.md) | Shows local activity and checks in one panel | `/plugin install mind@living-runtime` |
+
+**Restart Claude Code** to load the hooks. LR Memory's optional sleep feature and COL's optional `/col:refute` review use a model.
+
+**Requirements**
+
+- Claude Code. LR Memory was tested with 2.1.235 and 2.1.308, and COL with 2.1.308.
+- Python 3.9 or newer on `PATH` as `python3`, `python` or `py`.
+- `sh`, which macOS and Linux have. On Windows, Claude Code runs hooks with Git Bash, which provides it.
+- For COL's commit checks and key scan, `git` on `PATH`.
+- For LR Memory's sleep feature, the `claude` command on `PATH`, signed in from a terminal: run `claude`, then `/login`. Sleep starts its own `claude` and cannot borrow the login of the session it runs from, because Claude Code keeps that login out of the shell it gives to tools and hooks. If you use Claude Code only inside the Claude desktop app, sign in this way once.
 
 ## COL: is that answer true?
 
@@ -78,23 +102,6 @@ Long Claude Code sessions lose their thread when the conversation is compacted. 
 4. **Sleep: your own words become memory.** Once a day if you turn it on, or whenever you run `/lr-memory:sleep`, a pass reads what you said in each project since the last pass. The standing rules, corrections and facts you gave, even a limit you mentioned in passing, go into Claude Code's own memory folder, which every later session loads. A lesson inferred from what happened waits until a later pass backs it with new evidence.
 
 The note, the cue and the search need no server, no network and no model calls. Sleep is the one part that calls the model: once per project with new messages, and only when you run it or turn it on. It is all Python's standard library, four hooks and two skills.
-
-## Install
-
-In Claude Code:
-
-```
-/plugin marketplace add cihanatak/lr-memory
-/plugin install lr-memory@living-runtime
-```
-
-Then restart Claude Code, since hooks are loaded when it starts.
-
-**Requirements:**
-- Claude Code. Tested with 2.1.235 and 2.1.308.
-- Python 3.9 or newer on `PATH` as `python3`, `python` or `py`.
-- `sh`, which macOS and Linux have. On Windows, Claude Code runs hooks with Git Bash, which provides it.
-- For sleep, the `claude` command on `PATH`, signed in from a terminal: run `claude`, then `/login`. Sleep starts its own `claude` and cannot borrow the login of the session it runs from, because Claude Code keeps that login out of the shell it gives to tools and hooks. If you use Claude Code only inside the Claude desktop app, sign in this way once.
 
 ## Use
 

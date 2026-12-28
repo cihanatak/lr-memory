@@ -4,11 +4,17 @@
 
 [![tests](https://github.com/cihanatak/lr-memory/actions/workflows/tests.yml/badge.svg)](https://github.com/cihanatak/lr-memory/actions/workflows/tests.yml)
 
-[English](README.md)
+[English](README.md) · [**Çevrimdışı Python demosunu dene**](https://github.com/cihanatak/lr-memory/blob/b1ae4fb6721403f5191a2e678156adb0e620e685/examples/checkout.tr.md) · [Eklentileri kur](#kurulum)
 
-**Claude'un cevabı, gerçekte olanla karşılaştırılmış. Dünkü oturum, bugün hatırlanmış.**
+**Üç test de geçti. Sonra biri `>= 50` koşulunu `> 50` yaptı. Bu değişikliği yayımlar mıydın?**
 
-Claude Code için iki eklenti; yaptıkları fark ölçülüp yanlarına yazıldı:
+Kargo örneğinde **LR Memory** önceki kararı bulur. Tutar tam 50 olduğunda da kargo ücretsiz olmalı.
+**COL** (Cognitive Operating Loop) test raporunun son değişiklikten önceye ait olduğunu işaretler. Testleri yeniden çalıştırınca tam 50'deki hata ortaya çıkar.
+**Mind**, [kontrol edilen üç rapordan birinin uyarı aldığını](https://github.com/cihanatak/lr-memory/blob/b1ae4fb6721403f5191a2e678156adb0e620e685/examples/living-runtime-output.txt) gösterir.
+
+Örnekte konuşmalar kurgulu, Python testleri gerçek. Örnek indirildikten sonra çevrimdışı çalışır. Claude hesabı, API anahtarı veya eklenti kurulumu gerekmez.
+
+## COL ve LR Memory için pilot sonuçlar
 
 | | Tek başına Claude Code | Eklentiyle |
 | --- | --- | --- |
@@ -21,13 +27,31 @@ Claude Code için iki eklenti; yaptıkları fark ölçülüp yanlarına yazıld�
 
 Örnekler küçük ve yazarın kendisine ait; bağlantıdaki her sayfa nasıl ölçüldüğünü, neyi göstermediğini, neyin denenip bırakıldığını yazar.
 
-```
+## Kurulum
+
+Claude Code içinde eklenti pazarını bir kez ekle.
+
+```text
 /plugin marketplace add cihanatak/lr-memory
-/plugin install col@living-runtime
-/plugin install lr-memory@living-runtime
 ```
 
-Kurduktan sonra Claude Code'u yeniden başlatın; kancalar açılışta yüklenir.
+İhtiyacın olan eklentiyi seç. Hem bellek hem doğrulama için tablodaki ilk iki komutu çalıştır. Mind isteğe bağlıdır.
+
+| Eklenti | Ne yapar? | Komut |
+| --- | --- | --- |
+| [LR Memory](plugins/lr-memory/README.md) | Önceki kararları kaynaklarıyla birlikte getirir | `/plugin install lr-memory@living-runtime` |
+| [COL](plugins/col/README.tr.md) | Yanıtı son test sonuçları ve diğer araç çıktılarıyla karşılaştırır | `/plugin install col@living-runtime` |
+| [Mind](plugins/mind/README.tr.md) | Yerel etkinliği ve kontrolleri tek panelde gösterir | `/plugin install mind@living-runtime` |
+
+Kancaların yüklenmesi için **Claude Code'u yeniden başlat**. LR Memory'nin isteğe bağlı uyku özelliği ve COL'un isteğe bağlı `/col:refute` incelemesi model kullanır.
+
+**Gerekenler**
+
+- Claude Code. LR Memory, 2.1.235 ve 2.1.308 sürümlerinde, COL ise 2.1.308 sürümünde denendi.
+- `PATH` üzerinde `python3`, `python` ya da `py` adıyla Python 3.9 veya üstü.
+- `sh`. macOS ve Linux'ta zaten var. Windows'ta Claude Code kancaları Git Bash ile çalıştırır ve `sh` oradan gelir.
+- COL'un commit denetimi ve anahtar taraması için `PATH` üzerinde `git`.
+- LR Memory'nin uyku özelliği için `PATH` üzerinde, terminalden oturumu açılmış `claude` komutu: `claude` çalıştır, ardından `/login`. Uyku kendi `claude`'unu başlatır ve içinden çalıştığı oturumun girişini ödünç alamaz; Claude Code o girişi araçlara ve kancalara verdiği kabuktan çıkarır. Claude Code'u yalnız Claude masaüstü uygulamasında kullanıyorsan bu girişi bir kez yap.
 
 ## COL: bu cevap doğru mu?
 
@@ -70,23 +94,6 @@ Uzun Claude Code oturumları, sohbet özetlenince işin ipini kaybeder. Her yeni
 4. **Uyku: kendi sözlerin hafızaya döner.** Açarsan günde bir kez, ya da her `/lr-memory:sleep` çalıştırdığında, bir geçiş her projede son geçişten beri söylediklerini okur. Verdiğin kalıcı kurallar, düzeltmeler ve bilgiler, geçerken andığın bir sınır bile, Claude Code'un kendi hafıza klasörüne yazılır; sonraki her oturum onu yükler. Olan bir şeyden çıkarılan ders ise başka bir geçiş onu yeni bir kanıtla destekleyene kadar bekler.
 
 Not, ipucu ve arama için sunucu, ağ ya da model çağrısı gerekmez. Modeli çağıran tek parça uykudur: yeni mesajı olan her proje için bir kez, yalnız sen çalıştırınca ya da açınca. Hepsi Python'un standart kütüphanesi, dört kanca ve iki beceriden oluşur.
-
-## Kurulum
-
-Claude Code içinde:
-
-```
-/plugin marketplace add cihanatak/lr-memory
-/plugin install lr-memory@living-runtime
-```
-
-Ardından Claude Code'u yeniden başlat. Kancalar açılışta yüklenir.
-
-**Gerekenler:**
-- Claude Code. 2.1.235 ve 2.1.308 ile denendi.
-- `PATH` üzerinde `python3`, `python` ya da `py` adıyla Python 3.9 veya üstü.
-- `sh`. macOS ve Linux'ta zaten var. Windows'ta Claude Code kancaları Git Bash ile çalıştırır ve `sh` oradan gelir.
-- Uyku için `PATH` üzerinde, terminalden oturumu açılmış `claude` komutu: `claude` çalıştır, ardından `/login`. Uyku kendi `claude`'unu başlatır ve içinden çalıştığı oturumun girişini ödünç alamaz; Claude Code o girişi araçlara ve kancalara verdiği kabuktan çıkarır. Claude Code'u yalnız Claude masaüstü uygulamasında kullanıyorsan bu girişi bir kez yap.
 
 ## Kullanım
 
