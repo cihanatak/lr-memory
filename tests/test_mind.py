@@ -3,8 +3,10 @@ functions (plus a hand-written transcript) in a temp folder and check that the c
 written, that the blind window leaves no trace, and that the page loads nothing from the network."""
 import ast
 import json
+import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -163,6 +165,57 @@ def test_numbers_equal_what_was_written(lay):
     assert (tmp / "mind" / "cache.json").is_file()
     again = collect.collect(collect.resolve(cfg))
     assert again["metrics"]["streak2"]["value"] == 1 and again["scan"]["scanned_now"] == 0
+
+
+def test_a_night_that_failed_is_a_try_and_not_a_pass(lay):
+    """The nightly pass writes last_run before it asks the model, so a failed night has one as well."""
+    tmp, cfg = lay
+    write_logs()
+    sl = tmp / "sleep"
+    done, tried = "2026-10-25T01:30:00+00:00", "2026-10-28T01:30:00+00:00"
+    (sl / "state.json").write_text(json.dumps({"last_run": tried, "projects": {"a": "2026-10-24T01:30:00+00:00",
+                                                                               "b": done}}), encoding="utf-8")
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert (m["sleep_last"]["value"], m["sleep_try"]["value"]) == ("2026-10-25T01:30:00Z", "2026-10-28T01:30:00Z")
+    (sl / "state.json").write_text(json.dumps({"last_run": tried}), encoding="utf-8")  # every night so far failed
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert (m["sleep_last"]["value"], m["sleep_last"]["status"]) == (None, "unmeasured")
+    assert m["sleep_try"]["value"] == "2026-10-28T01:30:00Z"
+    # a layout without state.json: the newest report is the last finished pass, the log's time is the try
+    (sl / "state.json").unlink()
+    (sl / "last-run.log").write_text("ModelFailed", encoding="utf-8")
+    wrote = collect.datetime(2026, 10, 24, 4, 41).timestamp()  # the day it is named for, local time
+    os.utime(sl / "2026-10-24.json", (wrote, wrote))
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert m["sleep_last"]["value"] == collect.iso(wrote)
+    assert m["sleep_try"]["value"] > m["sleep_last"]["value"]
+
+
+def test_a_rule_reminded_twice_is_one_rule_and_new_rules_are_the_last_30_days(lay):
+    tmp, cfg = lay
+    write_logs()
+    before = collect.collect(collect.resolve(cfg))["metrics"]
+    col_common.log("cue", {"session": "s", "tool": "Bash", "rules": ["a", "c"]})
+    (tmp / "memory" / f"rule-new-{collect.day(time.time() - 5 * 86400)}.md").write_text("x\n", encoding="utf-8")
+    (tmp / "memory" / f"rule-old-{collect.day(time.time() - 45 * 86400)}.md").write_text("x\n", encoding="utf-8")
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert (m["cue_reminders"]["value"], m["cue_rules"]["value"]) == (3, 3)
+    assert m["rules"]["value"] == before["rules"]["value"] + 2
+    assert m["rules_added"]["value"] == before["rules_added"]["value"] + 1
+    assert sum(v for _, v in m["rules_added"]["series"]) == m["rules"]["value"]
+
+
+def test_the_independent_reader_counts_what_it_read_and_passed_on(lay):
+    tmp, cfg = lay
+    write_logs()
+    assert collect.collect(collect.resolve(cfg))["metrics"]["reader_looks"]["status"] == "missing"
+    col_common.log("refute", {"session": "s", "limited": "weekly limit"})
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert m["reader_looks"]["value"] == 0 and m["reader_objections"]["status"] == "unmeasured"
+    for told in (0, 2, 1):
+        col_common.log("refute", {"session": "s", "told": told, "woke": told > 1})
+    m = collect.collect(collect.resolve(cfg))["metrics"]
+    assert (m["reader_looks"]["value"], m["reader_objections"]["value"]) == (3, 3)
 
 
 def test_blind_window_leaves_no_trace(lay):
