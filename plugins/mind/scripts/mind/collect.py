@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 # copied verbatim from LR's col/after.py: what a failed shell command prints
 FAIL = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|Traceback \(most recent call last\)|^\s*(?:FAILED|ERROR)\b|"
                   r"^\w*Error: |npm ERR!|^fatal: |^Exit code [1-9]", re.M)
@@ -228,7 +228,7 @@ def collect_logs(cfg: dict, blind: dict | None, now: float, sources: list, missi
         for f in sorted(folder.glob("*.jsonl")):
             if f.stem in cfg["exclude_logs"]:
                 continue
-            by_name.setdefault(f.stem, []).extend(read_rows(f))
+            by_name.setdefault(f.stem, []).extend(dict(r, _file=str(f)) for r in read_rows(f))
             files.setdefault(f.stem, []).append(str(f))
     newest_all = None
     logs, kept = {}, {}
@@ -251,7 +251,7 @@ def collect_logs(cfg: dict, blind: dict | None, now: float, sources: list, missi
         for p in files[name]:
             sources.append({"path": p, "kind": "log", "rows": len(timed), "newest": iso(newest),
                             "blind": cut is not None})
-    return logs, derived(kept, files, cut, now), newest_all
+    return logs, derived(kept, files, cut, now, cfg), newest_all, kept, files
 
 
 def window(eps: list, cut: float | None) -> dict | None:
@@ -260,7 +260,7 @@ def window(eps: list, cut: float | None) -> dict | None:
     return {"from": iso(min(eps)), "to": iso(cut) if cut is not None else iso(max(eps))}
 
 
-def derived(kept: dict, files: dict, cut: float | None, now: float) -> dict:
+def derived(kept: dict, files: dict, cut: float | None, now: float, cfg: dict) -> dict:
     """The numbers named by the aims, from the logs whose fields allow them."""
     out = {}
     is_blind = cut is not None
@@ -284,9 +284,13 @@ def derived(kept: dict, files: dict, cut: float | None, now: float) -> dict:
     put("checks", "checks", lambda r: True, "turns", H("checks.jsonl satırları", "rows of checks.jsonl"))
     put("claims_caught", "checks", lambda r: bool(r.get("problems")), "turns",
         H("problems alanı boş olmayan checks satırları", "checks rows whose problems is not empty"))
-    put("guard_stopped", "guard", lambda r: True, "writes", H("guard.jsonl satırları", "rows of guard.jsonl"))
-    put("secrets_stopped", "secrets", lambda r: True, "commits", H("secrets.jsonl satırları",
-                                                                    "rows of secrets.jsonl"))
+    from .helps import stopped
+    put("guard_stopped", "guard", lambda r: stopped(r, cfg), "writes",
+        H("guard.jsonl satırları, ayardaki probe_rules (kendi denemeleriniz) dışında",
+          "rows of guard.jsonl, without the config's probe_rules (your own tries)"))
+    put("secrets_stopped", "secrets", lambda r: bool(r.get("found")), "commits",
+        H("found alanı boş olmayan secrets satırları (zaman aşımı satırı durdurma değildir)",
+          "secrets rows whose found is not empty (a timeout row stopped nothing)"))
     put("gate", "gate", lambda r: True, "rows", H("gate.jsonl satırları", "rows of gate.jsonl"))
     put("cue_reminders", "cue", lambda r: True, "reminders", H("cue.jsonl satırları", "rows of cue.jsonl"))
     how = H("cue satırlarındaki farklı kural adları; günlük dizi ilk hatırlatmayı sayar",
@@ -598,9 +602,10 @@ def result_text(block: dict) -> str:
 def scan_transcript(path: Path) -> dict:
     """Every moment the panel counts in one session file, with its time; the blind cut is applied later, so the
     cache stays the same whatever the window."""
+    from . import helps
     ev = {"rows": 0, "active": [], "compact": [], "calls": [], "shell": [], "fail": [], "s2": [], "s3": [],
-          "hyp": [], "skills": [], "recall": []}
-    active, requests, shell_ids, streak = set(), set(), {}, {}
+          "hyp": [], "skills": [], "recall": [], "asked": []}
+    active, requests, shell_ids, streak, recalls = set(), set(), {}, {}, {}
     with open(path, "rb") as f:
         for line in f:
             if b'"isSidechain":true' in line[:400]:
@@ -608,7 +613,7 @@ def scan_transcript(path: Path) -> dict:
             is_assistant = b'"type":"assistant"' in line
             if not is_assistant and b'"tool_result"' in line and b"isCompactSummary" not in line:
                 ids = TOOL_ID.findall(line)
-                if not any(i.decode("utf-8", "replace") in shell_ids for i in ids):
+                if not any(i.decode("utf-8", "replace") in shell_ids or i.decode("utf-8", "replace") in recalls for i in ids):
                     if len(line) > 50000:
                         continue
             elif not is_assistant and len(line) > 50000 and b"isCompactSummary" not in line:
@@ -656,6 +661,8 @@ def scan_transcript(path: Path) -> dict:
                                 ev["recall"].append(ep)
                         elif name == "Skill":
                             ev["skills"].append([ep, str(inp.get("skill", ""))])
+                            if inp.get("skill") in helps.RECALL:
+                                recalls[b.get("id")] = str(inp.get("args") or "")
                     elif b.get("type") == "text":
                         for ln in str(b.get("text", "")).splitlines():
                             if ln.strip().lstrip("*_>#- ").startswith(HYPOTHESIS):
@@ -664,6 +671,10 @@ def scan_transcript(path: Path) -> dict:
                 for b in content:
                     if not isinstance(b, dict) or b.get("type") != "tool_result":
                         continue
+                    if b.get("tool_use_id") in recalls:
+                        question, answer = recalls.pop(b["tool_use_id"]), helps.answered(result_text(b))
+                        if answer:
+                            ev["asked"].append([ep, helps.asked(question), helps.short(answer, 700)])
                     k = shell_ids.get(b.get("tool_use_id"))
                     if k is None:
                         continue
@@ -713,11 +724,11 @@ def collect_transcripts(cfg: dict, blind: dict | None, now: float, sources: list
     if skip:
         how = H("transkript taraması --no-transcripts ile kapatıldı", "the transcript scan was turned off with "
                                                                        "--no-transcripts")
-        return {n: unmeasured("-", [root], how) for n in names}, {"skipped": True}
+        return {n: unmeasured("-", [root], how) for n in names}, {"skipped": True}, []
     if not root.is_dir():
         missing_paths.append(str(root))
         how = H("transkript klasörü yok", "the transcripts folder is not there")
-        return {n: missing("-", [root], how) for n in names}, {"files": 0}
+        return {n: missing("-", [root], how) for n in names}, {"files": 0}, []
     folders, sessions = outside_list(cfg)
     cache_path = Path(cfg["mind"]) / "cache.json"
     cache = load_cache(cache_path)
@@ -825,12 +836,18 @@ def collect_transcripts(cfg: dict, blind: dict | None, now: float, sources: list
     out["recall_searches"] = m_count(gather("recall", False), "searches",
                                      H("archive.py ya da 'run.sh search' içeren kabuk komutları",
                                        "shell commands containing archive.py or 'run.sh search'"), True)
+    asked = {}  # what a recall reader was asked and brought back; a resumed session's file repeats its first rows
+    for key, v in fresh.items():
+        for ep, question, answer in v["ev"]["asked"]:
+            if keep(ep):
+                asked.setdefault((ep, question), (ep, question, answer, tilde(key)))
+    asked = list(asked.values())
     newest = max(active_all) if active_all else None
     sources.append({"path": str(root), "kind": "transcripts", "rows": len(fresh),
                     "newest": None if is_blind else iso(newest), "blind": is_blind,
                     "skipped_outside": skipped_outside})
     return out, {"files": len(fresh), "scanned_now": scanned, "skipped_outside": skipped_outside,
-                 "seconds": round(time.time() - started, 1)}
+                 "seconds": round(time.time() - started, 1)}, asked
 
 
 # ---------------------------------------------------------------------------------------------------------- heartbeat, health
@@ -879,14 +896,16 @@ def health(cfg: dict) -> dict | None:
 def collect(cfg: dict, now: float | None = None, transcripts: bool = True) -> dict:
     """Everything the page shows, as one dict that can be printed as JSON or embedded in the page."""
     from . import aims as aims_mod
+    from . import helps
+    from .effects import EFFECTS
     now = time.time() if now is None else now
     blind = blind_window(cfg, now)
     sources, missing_paths = [], []
-    logs, metrics, newest_log = collect_logs(cfg, blind, now, sources, missing_paths)
+    logs, metrics, newest_log, kept, files = collect_logs(cfg, blind, now, sources, missing_paths)
     metrics.update(collect_episodes(cfg, now, sources, missing_paths))
     metrics.update(collect_sleep(cfg, now, sources, missing_paths))
     metrics.update(collect_memory(cfg, now, sources, missing_paths))
-    tmetrics, scan = collect_transcripts(cfg, blind, now, sources, missing_paths, skip=not transcripts)
+    tmetrics, scan, recalls = collect_transcripts(cfg, blind, now, sources, missing_paths, skip=not transcripts)
     metrics.update(tmetrics)
     metrics["heartbeat"] = heartbeat(newest_log, cfg, now, sources, missing_paths)
     hl = health(cfg)
@@ -904,6 +923,8 @@ def collect(cfg: dict, now: float | None = None, transcripts: bool = True) -> di
                   if blind else {"active": False}),
         "config": tilde(cfg["_config_file"]) if cfg.get("_config_file") else None,
         "metrics": metrics,
+        "helps": helps.collect(cfg, kept, files, recalls, blind["from"] if blind else None),
+        "effects": EFFECTS,
         "logs": logs,
         "aims": aims_mod.build(card, metrics),
         "scorecard": card_src,

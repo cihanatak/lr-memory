@@ -2,11 +2,21 @@
 
 [Türkçe](README.tr.md)
 
-![The mind panel: a glass brain with 13 numbered nodes, and the 13 aims listed with their status](../../assets/panel.png)
+![The mind panel: a glass brain with one count for each part, what each part did so far, and the differences that were measured](../../assets/panel.png)
 
-One local page for the Living Runtime layer on Claude Code: LR Memory (memory), COL (self-check) and scnc (finding causes). For each of [13 aims](../../docs/AIMS.md) it shows what the aim is, how it is measured, what the last measurement says, and live numbers read from your own files at the moment the page is made.
+One local page for the Living Runtime layer on Claude Code: LR Memory (memory), COL (self-check) and scnc (finding causes). It answers one question: **is this of any use to me?** From top to bottom:
 
-**Nothing on the page is sample data.** Every number names the file it came from and how it was computed. A source that is not there shows as "source missing". A number that was never measured shows as "not measured". An aim has a status only when you have written one, after a measurement, into a scorecard.
+- **What it did for you** in the last 7 days, 30 days, or since the start, one line per event with its text and the file it came from:
+  - LR Memory: an answer found in the past, a rule or a fact written down from your words, a lesson written down after an event.
+  - COL: a sentence its reader objected to (in the author's test 40 of 56 such objections were right), a claim without evidence that was stopped and turned out to be one, a screen nobody had looked at, a key kept out of a commit.
+  - scnc: a cause an experiment ruled out.
+  - Your own hooks, when they write these logs into a `data` folder, as the author's do: `promises` (brought back on the day or late), `resume` (work restarted after a usage limit), `ended` (scheduled runs that were not needed), `guard`, `brevity`, `language`.
+- **Whether a difference was measured**, with and without each part. These are the author's tests, labelled as such, the one that showed no difference included.
+- **How often you corrected the assistant** per 100 messages, week by week, when nightly reports count `messages` and `corrections`. The author's do; LR Memory's do not, and the chart is then left out.
+- **What does not work yet**, from your scorecard.
+- Folded away at the bottom: the [13 aims](../../docs/AIMS.md), their yardsticks, every number and every source.
+
+**Nothing on the page is sample data.** Every event names the file it came from, and every number in the folded part how it was computed. A source that is not there shows as "source missing". A number that was never measured shows as "not measured". A part that did nothing shows 0. An aim has a status only when you have written one, after a measurement, into a scorecard.
 
 ## Install and run
 
@@ -44,12 +54,12 @@ It writes `~/.claude/mind/panel.html` and opens it. The first run reads every tr
 
 ## What it reads
 
-- **COL's logs** (`~/.claude/col/*.jsonl`, or `COL_DATA`) and **LR Memory's folder** (`~/.claude/lr-memory`, or `LR_MEMORY_DATA`): rows per day, and the numbers their fields allow, such as turns checked, claims caught, predictions held and missed, keys stopped and rule reminders.
-- **Episodes and the nightly pass's folder:** file names, counts and the times in its `state.json`. No report body is read. The last finished pass and the last try stand apart, so a night that failed does not read as a pass.
-- **Memory rules** (`~/.claude/projects/*/memory/*.md`): how many, of which type, how many carry a cue, how many were added each day.
-- **Transcripts** (`~/.claude/projects`, or `LR_MEMORY_TRANSCRIPTS`): sessions, compactions, context per call, shell failures and repeated failures, hypothesis lines, skill calls. Only counts and times are kept, in a per-file cache at `~/.claude/mind/cache.json`.
+- **COL's logs** (`~/.claude/col/*.jsonl`, or `COL_DATA`) and **LR Memory's folder** (`~/.claude/lr-memory`, or `LR_MEMORY_DATA`): rows per day, and the numbers their fields allow, such as turns checked, claims caught, predictions held and missed, keys stopped and rule reminders. Where a row is a help (a caught sentence, a promise brought back), its text goes on the page.
+- **Episodes and the nightly pass's folder:** file names, counts, the times in its `state.json`, and from each nightly report the rules it wrote and, where it has them, how many messages and corrections it counted. The last finished pass and the last try stand apart, so a night that failed does not read as a pass.
+- **Memory rules** (`~/.claude/projects/*/memory/*.md`): how many, of which type, how many carry a cue, how many were added each day, and the description of a rule a nightly pass wrote.
+- **Transcripts** (`~/.claude/projects`, or `LR_MEMORY_TRANSCRIPTS`): sessions, compactions, context per call, shell failures and repeated failures, hypothesis lines, skill calls. Counts and times are kept, and the question and the answer of each recall, in a per-file cache at `~/.claude/mind/cache.json` (also inside a blind window, where the page does not show them).
 
-Paths on the page are written from the home folder (`~/…`), so a screenshot does not carry your user name.
+The page is for you: it quotes your own rules, promises and answers. It loads nothing from the network and sends nothing. Paths are written from the home folder (`~/…`), so they do not carry your user name, but look at the list of events before you share a screenshot of it.
 
 ## The scorecard
 
@@ -85,6 +95,8 @@ On a fresh machine every aim shows as not measured. The page does not guess a st
   "scorecard": "~/.claude/mind/scorecard.json",
   "outside": "~/.claude/col/outside.json",
   "exclude_logs": ["some_log"],
+  "probe_rules": ["my-test-rule"],
+  "idle_skip": ["nothing to wake"],
   "health_url": "http://127.0.0.1:8000/health",
   "blind": {
     "from": "2026-11-07T01:30:00Z",
@@ -96,6 +108,7 @@ On a fresh machine every aim shows as not measured. The page does not guess a st
 
 - **`outside`** names a JSON file `{"folders": […], "sessions": […]}`: project folders and session ids that no reader may open. Their transcripts are skipped by name, without being opened.
 - **`exclude_logs`** lists logs (file names without `.jsonl`) that are never read.
+- **`probe_rules`** lists the rules in a `guard` log you tripped on purpose to see whether they work; those rows are not counted as writes that were stopped. **`idle_skip`** lists reasons in an `ended` log that are no help to you, such as a hook's own check that found nothing to do.
 - **`health_url`** is asked once, with a two-second timeout, and only if it is a localhost address.
 - **`blind`** is for running an experiment on yourself without watching it. While now lies between `from` and `until`, every row dated `from` or later is dropped before anything is counted, and the page says so on each number it affects. What stays: counts that carry no outcome (sessions, compactions and trace files per day, rule files, nightly passes) and one heartbeat, the time of the newest row. `blind.heartbeat_extra` lists extra log files that are read for that heartbeat only.
 

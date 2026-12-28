@@ -2,11 +2,21 @@
 
 [English](README.md)
 
-![Zihin paneli: 13 numaralı düğümü olan cam bir beyin ve durumlarıyla 13 amaç](../../assets/panel.png)
+![Zihin paneli: her parça için bir sayı taşıyan cam bir beyin, bugüne kadar ne yaptıkları ve ölçülmüş farklar](../../assets/panel.png)
 
-Claude Code üstündeki Living Runtime katmanı için tek bir yerel sayfa: LR Memory (hafıza), COL (öz denetim) ve scnc (sebep bulma). [13 amacın](../../docs/AIMS.tr.md) her biri için amacın ne olduğunu, nasıl ölçüldüğünü, son ölçümün ne dediğini ve sayfa oluşturulduğu anda kendi dosyalarınızdan okunan canlı sayıları gösterir.
+Claude Code üstündeki Living Runtime katmanı için tek bir yerel sayfa: LR Memory (hafıza), COL (öz denetim) ve scnc (sebep bulma). Tek bir soruya cevap verir: **bunun bana bir faydası var mı?** Yukarıdan aşağıya:
 
-**Sayfadaki hiçbir şey örnek veri değildir.** Her sayı hangi dosyadan geldiğini ve nasıl hesaplandığını yanında taşır. Kaynağı olmayan "kaynak yok" görünür. Hiç ölçülmemiş olan "ölçülmedi" görünür. Bir amacın durumu ancak siz bir ölçümden sonra karneye yazdığınızda vardır.
+- **Sizin için ne yaptı**, son 7 günde, 30 günde ya da baştan beri; her olay bir satır, metni ve geldiği dosyayla:
+  - LR Memory: geçmişten bulunan bir cevap, sözünüzden yazılan bir kural ya da bilgi, bir olaydan yazılan ders.
+  - COL: okuyucusunun itiraz ettiği bir cümle (yazarın sınamasında 56 itirazın 40'ı haklıydı), kanıtsız olduğu anlaşılan ve durdurulan bir iddia, kimsenin bakmadığı bir ekran, commit'e girmeden durdurulan bir anahtar.
+  - scnc: bir deneyin elediği sebep.
+  - Kendi kancalarınız, bir `data` klasörüne şu günlükleri yazıyorsa (yazarınkiler yazıyor): `promises` (gününde ya da geç hatırlatılan söz), `resume` (kullanım sınırından sonra yeniden başlatılan iş), `ended` (gereksiz görev koşuları), `guard`, `brevity`, `language`.
+- **Fark ölçüldü mü**, her parçayla ve onsuz. Bunlar yazarın sınamalarıdır ve öyle yazılır; fark göstermeyen de listededir.
+- **Asistanı ne sıklıkta düzelttiniz**, 100 mesajda, hafta hafta; gece raporları `messages` ve `corrections` sayıyorsa. Yazarınki sayar, LR Memory'ninki saymaz; o zaman grafik çıkmaz.
+- **Henüz işe yaramayanlar**, karnenizden.
+- En altta kapalı durur: [13 amaç](../../docs/AIMS.tr.md), ölçütleri, bütün sayılar ve kaynaklar.
+
+**Sayfadaki hiçbir şey örnek veri değildir.** Her olay hangi dosyadan geldiğini, kapalı bölümdeki her sayı nasıl hesaplandığını yanında taşır. Kaynağı olmayan "kaynak yok" görünür. Hiç ölçülmemiş olan "ölçülmedi" görünür. Hiçbir şey yapmamış parça 0 gösterir. Bir amacın durumu ancak siz bir ölçümden sonra karneye yazdığınızda vardır.
 
 ## Kurulum ve çalıştırma
 
@@ -44,12 +54,12 @@ sh <eklenti klasörü>/scripts/run.sh --open --lang tr
 
 ## Ne okur
 
-- **COL günlükleri** (`~/.claude/col/*.jsonl` ya da `COL_DATA`) ve **LR Memory klasörü** (`~/.claude/lr-memory` ya da `LR_MEMORY_DATA`): günlük satır sayıları ve alanların izin verdiği sayılar: denetlenen turlar, yakalanan iddialar, tutan ve tutmayan öngörüler, durdurulan anahtarlar, kural hatırlatmaları.
-- **İz kayıtları ve gece geçişinin klasörü:** dosya adları, sayıları ve `state.json` içindeki saatler. Rapor metni okunmaz. Biten son geçiş ile son deneme ayrı yazılır; başarısız bir gece geçiş gibi görünmez.
-- **Bellek kuralları** (`~/.claude/projects/*/memory/*.md`): kaç tane, hangi türden, kaçı ipucu taşıyor, günde kaç tane eklendi.
-- **Kayıtlar** (`~/.claude/projects` ya da `LR_MEMORY_TRANSCRIPTS`): oturumlar, özetlemeler, çağrı başına bağlam, kabuk hataları ve tekrarlanan hatalar, hipotez satırları, beceri çağrıları. Yalnız sayılar ve zamanlar saklanır: `~/.claude/mind/cache.json`.
+- **COL günlükleri** (`~/.claude/col/*.jsonl` ya da `COL_DATA`) ve **LR Memory klasörü** (`~/.claude/lr-memory` ya da `LR_MEMORY_DATA`): günlük satır sayıları ve alanların izin verdiği sayılar: denetlenen turlar, yakalanan iddialar, tutan ve tutmayan öngörüler, durdurulan anahtarlar, kural hatırlatmaları. Satır bir yardımsa (yakalanan bir cümle, hatırlatılan bir söz) metni de sayfaya girer.
+- **İz kayıtları ve gece geçişinin klasörü:** dosya adları, sayıları, `state.json` içindeki saatler ve her gece raporundan yazdığı kurallar ile, varsa, saydığı mesaj ve düzeltme sayısı. Biten son geçiş ile son deneme ayrı yazılır; başarısız bir gece geçiş gibi görünmez.
+- **Bellek kuralları** (`~/.claude/projects/*/memory/*.md`): kaç tane, hangi türden, kaçı ipucu taşıyor, günde kaç tane eklendi ve gece geçişinin yazdığı kuralın açıklaması.
+- **Kayıtlar** (`~/.claude/projects` ya da `LR_MEMORY_TRANSCRIPTS`): oturumlar, özetlemeler, çağrı başına bağlam, kabuk hataları ve tekrarlanan hatalar, hipotez satırları, beceri çağrıları. Sayılar, zamanlar ve her hatırlamanın sorusu ile cevabı saklanır: `~/.claude/mind/cache.json` (sayfanın göstermediği kör pencerede de).
 
-Sayfadaki yollar ev klasöründen başlayarak yazılır (`~/…`); ekran görüntüsü kullanıcı adınızı taşımaz.
+Sayfa sizin içindir: kendi kurallarınızı, sözlerinizi ve cevaplarınızı alıntılar. Ağdan hiçbir şey yüklemez, hiçbir yere bir şey göndermez. Yollar ev klasöründen başlayarak yazılır (`~/…`), kullanıcı adınızı taşımaz; yine de paylaşmadan önce olay listesine bakın.
 
 ## Karne
 
@@ -76,6 +86,7 @@ Yeni bir makinede her amaç ölçülmedi görünür. Sayfa durum tahmin etmez; b
 
 - **`outside`**, `{"folders": […], "sessions": […]}` biçiminde bir JSON dosyasını gösterir: hiçbir okuyucunun açmayacağı proje klasörleri ve oturum kimlikleri. Bu kayıtlar açılmadan, adından atlanır.
 - **`exclude_logs`**, hiç okunmayacak günlükleri listeler (`.jsonl` uzantısı olmadan).
+- **`probe_rules`**, çalışıyor mu diye bilerek çiğnediğiniz `guard` kurallarının adlarını listeler; o satırlar durdurulmuş yazma sayılmaz. **`idle_skip`**, `ended` günlüğünde size yararı olmayan sebepleri listeler (örneğin bir kancanın iş bulamayan kendi yoklaması).
 - **`health_url`** yalnız localhost adresiyse, iki saniyelik tek bir istekle sorulur.
 - **`blind`**, kendi üstünüzde, sonucuna bakmadan deney yürütmek içindir. Şimdiki an `from` ile `until` arasındayken, tarihi `from` ya da sonrası olan her satır sayılmadan atılır; sayfa bunu etkilenen her sayının yanında söyler. Kalanlar: sonuç taşımayan sayımlar (günlük oturum, özetleme ve iz dosyası sayıları, kural dosyaları, gece geçişleri) ve tek bir kalp atışı, yani en yeni satırın zamanı. `blind.heartbeat_extra`, yalnız bu kalp atışı için okunacak ek günlük dosyalarını listeler.
 

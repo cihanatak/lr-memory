@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 import time
@@ -43,9 +44,9 @@ def serve(cfg: dict, port: int, lang: str, transcripts: bool) -> int:
         def do_GET(self):  # noqa: N802 (the name http.server calls)
             path = self.path.split("?")[0]
             if path == "/":
-                body, kind = render.page(data(), lang, served=True).encode("utf-8"), "text/html; charset=utf-8"
+                body, kind = render.page(data(), lang, served=True).encode("utf-8", "replace"), "text/html; charset=utf-8"
             elif path == "/data.json":
-                body, kind = json.dumps(data(), ensure_ascii=False).encode("utf-8"), "application/json"
+                body, kind = json.dumps(data(), ensure_ascii=False).encode("utf-8", "replace"), "application/json"
             else:
                 self.send_error(404)
                 return
@@ -98,8 +99,10 @@ def main(argv: list | None = None) -> int:
     from mind import render
     out = Path(a.out) if a.out else Path(cfg["mind"]) / "panel.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8", newline="\n") as f:
+    part = out.with_name(out.name + ".part")  # the page there is now stays until the new one is whole
+    with open(part, "w", encoding="utf-8", errors="replace", newline="\n") as f:
         f.write(render.page(data, lang))
+    os.replace(part, out)
     say(str(out))
     if a.open:
         webbrowser.open(out.resolve().as_uri())
