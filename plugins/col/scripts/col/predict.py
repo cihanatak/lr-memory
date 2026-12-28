@@ -21,6 +21,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from col import common
 from col.text import t
@@ -34,9 +35,10 @@ _WORD = "|".join(KIND)
 # a marker opens a line ("**Prediction [t1]:** ..."), or, carrying a [key], sits anywhere in it ("The run is done.
 # Result [t1]: 41"); an unkeyed one inside a sentence is prose
 MARK = re.compile(rf"^[\W_]*(?P<w1>{_WORD})\**\s*(?:\[(?P<k1>[^\]\n]{{1,24}})\])?\s*\**\s*:\s*\**"
-                  rf"|(?<=\s)(?P<w2>{_WORD})\s*\[(?P<k2>[^\]\n]{{1,24}})\]\s*:", re.I | re.M)
+                  rf"|(?<![\w`])(?P<w2>{_WORD})\s*\[(?P<k2>[^\]\n]{{1,24}})\]\s*:", re.I | re.M)
 IN_DESC = re.compile(r"(?:öngörü|beklenti|prediction|expected|expectation)\s*(?:\[([^\]]{1,24})\])?\s*:\s*(.+)",
                      re.I)
+RESULT = re.compile(r"\b(?:result|sonuç)\s*\[", re.I)
 REMIND_DAYS = 2  # an open prediction older than this is not brought back any more
 CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")  # "22:00"; "22.00" would swallow decimals like 1.25
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
@@ -241,12 +243,16 @@ def record_prediction(session: str, cwd: str, key: str, body: str, source: str, 
     ledger.append(rec)
 
 
-def record_result(session: str, cwd: str, key: str, body: str, results, ledger: list, lang: str = "en") -> None:
-    candidates = open_predictions(session, ledger)
+def record_result(session: str, cwd: str, key: str, body: str, results, ledger: list, lang: str = "en",
+                  at: str = "") -> None:
+    """Closes the newest open prediction of that key, a reused one ("tests-2") included; `at` is when the result was
+    written, and a prediction made after that waits for its own."""
+    candidates = [p for p in open_predictions(session, ledger) if not at or str(p.get("at") or "") <= at]
     if not candidates:
         return
     k = (key or "").strip().lower()
-    target = next((p for p in candidates if k and str(p.get("key", "")).lower() == k), None)
+    same = [p for p in candidates if k and re.fullmatch(re.escape(k) + r"(?:-\d+)?", str(p.get("key", "")).lower())]
+    target = same[-1] if same else None
     if target is None and not k:  # an unkeyed result names its prediction by the words they share
         words = _words(body)
         best = max(candidates, key=lambda p: len(_words(p["text"]) & words))
@@ -283,17 +289,65 @@ def marks(text: str) -> list:
             end = found[i + 1].start()
         body = text[m.end():end].strip().strip("*").strip()
         if body:
-            out.append((KIND[(m.group("w1") or m.group("w2")).lower()], m.group("k1") or m.group("k2"), body))
+            word = (m.group("w1") or m.group("w2")).replace("İ", "i").lower()
+            out.append((KIND[word], m.group("k1") or m.group("k2"), body))
     return out
 
 
+def _waiting(session: str) -> Path:
+    return common.DATA / "state" / f"results-{re.sub(r'[^0-9A-Za-z-]', '', session)}.jsonl"
+
+
+def hold(session: str, description) -> None:
+    """The results and rival explanations a command's description carries, kept until the next Stop compares them. They
+    belong there and not in the reply: in a month of real use 207 of 532 replies ended in "Result [key]" lines the reader
+    could make nothing of. Taken when the command starts, so that a subagent's result and one in a turn the user cuts
+    short count too. A result without a number ("still running") closes nothing; neither does one whose prediction
+    stands in the same description."""
+    if not isinstance(description, str) or "[" not in description:
+        return
+    found = marks(description)
+    new = {str(key).lower() for kind, key, _ in found if kind == "prediction"}
+    out = [{"at": common.now(), "kind": kind, "key": key, "body": body[:300]} for kind, key, body in found
+           if key and kind != "prediction" and re.search(r"\d", body) and str(key).lower() not in new]
+    if out:
+        _waiting(session).parent.mkdir(parents=True, exist_ok=True)
+        with open(_waiting(session), "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out))
+
+
+def held(session: str) -> list:
+    """What hold() kept, once: the file is moved away before it is read."""
+    f = _waiting(session)
+    mine = f.with_suffix(f".{os.getpid()}")
+    try:
+        os.replace(f, mine)
+        lines = mine.read_text(encoding="utf-8").splitlines()
+        mine.unlink()
+    except OSError:
+        return []
+    out = {}
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:  # cut short while it was written
+            continue
+        out.setdefault((r["key"], r["body"]), r)  # a refused command is written again with the same description
+    return list(out.values())
+
+
 def update(session: str, cwd: str, texts: list, results, lang: str = "en") -> None:
-    """Record the predictions and the results written in this turn's messages. A turn is read again at every stop,
-    so what is already in the ledger is skipped."""
-    found = marks("\n".join(x for x in texts if x))
-    if not found:
+    """Record the results the commands carried, then the predictions and the results written in this turn's messages. A
+    turn is read again at every stop, so what is already in the ledger is skipped."""
+    found, kept = marks("\n".join(x for x in texts if x)), held(session)
+    if not found and not kept:
         return
     ledger = rows()
+    for r in kept:
+        if r["kind"] == "result":
+            record_result(session, cwd, r["key"], r["body"], results, ledger, lang, r["at"])
+        else:
+            record_prediction(session, cwd, r["key"], r["body"], "command", ledger, r["kind"], lang)
     for kind, key, body in found:
         if kind != "result" and re.search(r"\d", body):
             record_prediction(session, cwd, key, body, "message", ledger, kind, lang)
@@ -325,13 +379,19 @@ def gate(session: str, cwd: str, tool: str, inp: dict, lang: str = "en"):
     can meet the rule too."""
     if tool not in ("Bash", "PowerShell"):
         return None
-    cmd = str(inp.get("command", ""))
+    cmd, said = str(inp.get("command", "")), str(inp.get("description", ""))
+    hold(session, said)
     final = IRREVERSIBLE.search(_code_only(cmd))
     if not final and (not inp.get("run_in_background") or NOT_A_JOB.search(cmd)):
         return None
-    m = IN_DESC.search(str(inp.get("description", "")))
-    if m and re.search(r"\d", m.group(2)):
-        record_prediction(session, cwd, m.group(1), m.group(2), "command", rows(), "prediction", lang)
+    wrote = [(key, body) for kind, key, body in marks(said) if kind == "prediction" and re.search(r"\d", body)]
+    if not wrote:  # one without a [key] inside a sentence; an older job's result beside it is no prediction
+        m = IN_DESC.search(RESULT.split(said, maxsplit=1)[0])
+        wrote = [(m.group(1), m.group(2))] if m and re.search(r"\d", m.group(2)) else []
+    if wrote:
+        ledger = rows()
+        for key, body in wrote:
+            record_prediction(session, cwd, key, body, "command", ledger, "prediction", lang)
         return None
     from col.keyscan import redact  # a command line can carry a key; the log keeps only its shape
     common.log("gate", {"session": session, "tool": tool, "kind": "final" if final else "job",
@@ -341,19 +401,22 @@ def gate(session: str, cwd: str, tool: str, inp: dict, lang: str = "en"):
 
 def reminder(session: str, state: dict, lang: str = "en") -> str:
     """This session's open predictions whose time has come (their due time passed, or 12 hours went by without one),
-    each brought back once. Only those of the last REMIND_DAYS, newest first: in the setup COL comes from, most open
+    each brought back twice at most, six hours apart: the first may meet a turn that runs no command. Only those of the last REMIND_DAYS, newest first: in the setup COL comes from, most open
     predictions of a week were older than two days, and the reminder walked through the dead ones while fresh ones
     waited."""
     now = datetime.now(timezone.utc)
-    cutoff, fresh, told = common.iso(now - timedelta(hours=12)), common.iso(now - timedelta(days=REMIND_DAYS)), set(
-        state.get("reminded", []))
-    late = [p for p in open_predictions(session) if p.get("key") not in told
+    cutoff, fresh = common.iso(now - timedelta(hours=12)), common.iso(now - timedelta(days=REMIND_DAYS))
+    told = state.get("reminded")
+    told = told if isinstance(told, dict) else {k: ["", 2] for k in told or []}  # a list is from before 0.5.1
+    again = common.iso(now - timedelta(hours=6))
+    late = [p for p in open_predictions(session) if told.get(p.get("key"), ["", 0])[1] < 2
+            and told.get(p.get("key"), ["", 0])[0] < again
             and (p.get("due") or p.get("at", "")) >= fresh
             and ((p.get("due") or "9") <= common.iso(now) or (not p.get("due") and p.get("at", "") <= cutoff))]
     late = sorted(late, key=lambda p: p.get("due") or p.get("at", ""), reverse=True)[:3]
     if not late:
         return ""
-    state["reminded"] = sorted(told | {p["key"] for p in late})
+    state["reminded"] = {**told, **{p["key"]: [common.iso(now), told.get(p["key"], ["", 0])[1] + 1] for p in late}}
     return "\n".join([t(lang, "due_head"), *(f"- [{p['key']}] {p['text'][:140]}" for p in late), t(lang, "due_tail")])
 
 

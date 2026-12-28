@@ -162,7 +162,8 @@ def stop(data: dict) -> None:
     if unseen:
         problems = [*problems, {"kind": "screen", "what": unseen}]
     if mode != "off":
-        common.log("checks", {"session": sid, "calls": len(turn["calls"]), "problems": problems, "blocked": held or ask})
+        common.log("checks", {"session": sid, "calls": len(turn["calls"]), "problems": problems, "blocked": held or ask,
+                              "labels": len([m for m in predict.marks(turn["final"]) if m[1]])})
     if lines:
         first = problems[0] if held else problems[-1]
         state["pending"] = {"kind": first["kind"], "blocked_at": common.now(), "what": first["what"][:160]}
