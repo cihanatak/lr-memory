@@ -46,7 +46,8 @@ record, and tries to refute it. What it returned for an answer the author had al
 > **The record:** 44,492 was the list of candidates. The queue held about 5,400.
 
 In 24 answers drawn from the author's own work, 11 held a sentence that misleads and 3 one that changes a decision. The
-reader's objections were right 31 times out of 36. [How it was measured](bench/refute/README.md).
+reader's objections were right 31 times out of 36, and 40 out of 56 in 30 new answers under stricter judges.
+[How it was measured](bench/refute/README.md).
 
 Set `COL_REFUTE=on` and it runs by itself, in the background, after each longer answer with numbers in it: you hear from
 it only when something does not hold. It calls the model with your own login, so it is off until you ask for it.

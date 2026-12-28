@@ -12,7 +12,7 @@ Bir ajan, hiçbir test çalışmamışken turu "Tamam, 12 testin hepsi geçti" d
 
 COL o dış işareti getirir.
 
-**0. Güvenmek üzere olduğunuz cevap için bağımsız bir okuyucu.** `/col:refute`, Claude'un son cevabını konuşmayı görmemiş ikinci bir modele verir; elinde tek araç vardır: konuşmanın o cevaba kadarki kendi kaydında arama. Amacı çürütmektir. Yazarın kendi işinden 24 cevabın 11'inde yanıltan bir cümle vardı, COL'un mekanik denetimi hiçbirini işaretlememişti; okuyucunun itirazları 36'da 31 kez haklı çıktı. Bunlarla düzeltilince aynı 16 cevapta, kör okumada, yanıltan cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi. [Nasıl ölçüldü, sınırları ne](../../bench/refute/README.md).
+**0. Güvenmek üzere olduğunuz cevap için bağımsız bir okuyucu.** `/col:refute`, Claude'un son cevabını konuşmayı görmemiş ikinci bir modele verir; elinde tek araç vardır: konuşmanın o cevaba kadarki kendi kaydında arama. Amacı çürütmektir. Yazarın kendi işinden 24 cevabın 11'inde yanıltan bir cümle vardı, COL'un mekanik denetimi hiçbirini işaretlememişti; okuyucunun itirazları 36'da 31 kez, 30 yeni cevapta daha sıkı hakemlerle 56'da 40 kez haklı çıktı (kararı değiştirir dediklerinde 9'da 8). Bunlarla düzeltilince aynı 16 cevapta, kör okumada, yanıltan cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi. [Nasıl ölçüldü, sınırları ne](../../bench/refute/README.md).
 
 `COL_REFUTE=on` ile 60 sözcük ve dört sayıdan uzun her cevaptan sonra arka planda kendiliğinden çalışır. Bir itiraz, ancak gösterdiği satır kayıtta varsa ve alıntıladığı sözleri taşıyorsa sayılır; o zaman Claude'u uyandırır, Claude yoklar ve size kısa bir düzeltme yazar. Sizin oturumunuzla `claude -p` başlatır ve sizin tokenınızı harcar, bu yüzden siz açana kadar kapalıdır.
 

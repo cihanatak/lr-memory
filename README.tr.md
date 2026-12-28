@@ -43,7 +43,7 @@ Konuşmayı görmemiş ikinci bir model cevabı alır; elinde tek araç vardır,
 >
 > **Kayıt:** 44.492, aday listesinin boyuydu. Kuyrukta yaklaşık 5.400 iş vardı.
 
-Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı değiştiren bir cümle vardı. Okuyucunun itirazları 36'da 31 kez haklı çıktı. [Nasıl ölçüldü](bench/refute/README.md).
+Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı değiştiren bir cümle vardı. Okuyucunun itirazları 36'da 31 kez, 30 yeni cevapta daha sıkı hakemlerle 56'da 40 kez haklı çıktı. [Nasıl ölçüldü](bench/refute/README.md).
 
 `COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır; yalnız bir şey tutmadığında haberiniz olur. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
 

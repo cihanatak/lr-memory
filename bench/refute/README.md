@@ -43,6 +43,33 @@ also without knowing which version it was about.
 | ... that are plainly wrong | 9 | **3** |
 | Answers with at least one | 10 | 6 |
 
+## Round 3: 30 new answers, the reader unchanged
+
+A day later, with the rule for keeping or closing the background check written down first: closed below 70 percent right, or
+if fewer than half of the right objections could be corrected before the author's next message. 30 more answers from the same
+pool (seed 28, the first 24 left out), one reader per answer, 660 claims.
+
+| | |
+| --- | --- |
+| Objections the background check would have told | 56, on 25 of the 30 answers |
+| Upheld | **40 of 56** (71%; 95% interval over answers 57-83) |
+| ... of those it said would change a decision | **8 of 9** |
+| ... of those it called "wrong" / "overstated" | 18 of 23 / 21 of 31 |
+| Upheld and not called trivial by the judges | 29 of 56 |
+| Answers with an upheld sentence that misleads / that changes a decision | 17 / 4 of 30 |
+| Could be corrected before the author's next message (reading time + 3 minutes) | 26 of 40 |
+
+Each objection went to two Opus readers who did not know where it came from, a third where they split. 13 false objections
+were mixed in, written against sentences the record supports: all 13 were turned down. One of the eight judge runs was
+stopped by the model's safety filter and not repeated, so 14 of the 56 objections rest on one judge; where there were two, 31
+of 42 were upheld.
+
+One it found: asked to queue recently changed puzzles first and use group size second, Claude wrote that it had. The code it
+had written sorted by size first.
+
+It passed by one objection, and it is lower than round 1. Eight of the 25 answers it would have spoken on held nothing that
+mattered.
+
 ## What this does and does not show
 
 - It is small: 16 pairs. The count fell in 8, rose in 2 and stayed in 6 (two-sided sign test, p = 0.11).
