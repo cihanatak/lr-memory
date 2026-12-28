@@ -45,7 +45,7 @@ sh <eklenti klasörü>/scripts/run.sh --open --lang tr
 ## Ne okur
 
 - **COL günlükleri** (`~/.claude/col/*.jsonl` ya da `COL_DATA`) ve **LR Memory klasörü** (`~/.claude/lr-memory` ya da `LR_MEMORY_DATA`): günlük satır sayıları ve alanların izin verdiği sayılar: denetlenen turlar, yakalanan iddialar, tutan ve tutmayan öngörüler, durdurulan anahtarlar, kural hatırlatmaları.
-- **İz kayıtları ve gece geçişinin klasörü:** yalnız dosya adları ve sayıları. Rapor metni okunmaz.
+- **İz kayıtları ve gece geçişinin klasörü:** dosya adları, sayıları ve `state.json` içindeki saatler. Rapor metni okunmaz. Biten son geçiş ile son deneme ayrı yazılır; başarısız bir gece geçiş gibi görünmez.
 - **Bellek kuralları** (`~/.claude/projects/*/memory/*.md`): kaç tane, hangi türden, kaçı ipucu taşıyor, günde kaç tane eklendi.
 - **Kayıtlar** (`~/.claude/projects` ya da `LR_MEMORY_TRANSCRIPTS`): oturumlar, özetlemeler, çağrı başına bağlam, kabuk hataları ve tekrarlanan hatalar, hipotez satırları, beceri çağrıları. Yalnız sayılar ve zamanlar saklanır: `~/.claude/mind/cache.json`.
 

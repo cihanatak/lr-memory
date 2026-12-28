@@ -12,12 +12,12 @@ Claude Code için iki eklenti; yaptıkları fark ölçülüp yanlarına yazıld�
 
 | | Tek başına Claude Code | Eklentiyle |
 | --- | --- | --- |
-| **COL**: okuyanı yanıltan cümle, [aynı 16 cevapta, kör okumada](bench/refute/README.md) | 16 | **7** |
+| **COL**: okuyanı yanıltan cümle, [24 cevaptan okuyucunun itiraz ettiği 16'sında, kör okumada](bench/refute/README.md) | 16 | **7** |
 | **COL**: ... bunlardan kararı değiştiren | 3 | **0** |
 | **LR Memory**: [2. günün 1. günden hatırlaması gerekenler](bench/cross_session/DESIGN.md) | 20'de 3 | **20'de 12** |
 | **LR Memory**: [dünkü oturumla ilgili sorular](bench/long_session/README.md) | 27'de 10 doğru | **27'de 27** |
 | **LR Memory**: [bir kez, laf arasında söylenen bir sınır](bench/cross_session/shelf/DESIGN.md) | 3'te 3 unutuldu | **3'te 3 uyuldu** (uyku açık) |
-| **LR Memory**: [uzun bir günün ertesinde işe dönmek, aynı 12 bilginin 9'u](bench/cross_session/SAVINGS.md) | 0,97–1,45M token | **0,20–0,27M token** |
+| **LR Memory**: [uzun bir günün ertesinde işe dönmek, aynı 12 bilginin 9'u](bench/cross_session/SAVINGS.md) | 0,97–1,45M token, dünkü oturumu sürdürerek | **0,20–0,27M token**, yeni oturumda |
 
 Örnekler küçük ve yazarın kendisine ait; bağlantıdaki her sayfa nasıl ölçüldüğünü, neyi göstermediğini, neyin denenip bırakıldığını yazar.
 
@@ -43,9 +43,9 @@ Konuşmayı görmemiş ikinci bir model cevabı alır; elinde tek araç vardır,
 >
 > **Kayıt:** 44.492, aday listesinin boyuydu. Kuyrukta yaklaşık 5.400 iş vardı.
 
-Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı değiştiren bir cümle vardı. Okuyucunun itirazları 36'da 31 kez haklı çıktı. [Nasıl ölçüldü](bench/refute/README.md).
+Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı değiştiren bir cümle vardı. Okuyucunun itirazları 36'da 31 kez, 30 yeni cevapta daha sıkı hakemlerle 56'da 40 kez haklı çıktı. [Nasıl ölçüldü](bench/refute/README.md).
 
-`COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır; yalnız bir şey tutmadığında haberiniz olur. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
+`COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır. Yalnız kararınızı değiştirebilecek bir yanlışta araya girer; daha küçüğü sonraki mesajınızı bekler ve Claude cevabının sonuna kısa bir düzeltme ekler. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
 
 COL ayrıca modelsiz ve tokensiz şunlara bakar: cevabın andığı commit var olmalı, dosya diskte olmalı, test sayısı gerçek test çıktısında geçmeli, geçiyor denen testler son kod değişikliğinden sonra koşmuş olmalı, değişen arayüze bakılmış olmalı (ya da cevap bakılmadığını söylemeli), hiçbir commit ya da push anahtar taşımamalı. [plugins/col](plugins/col/README.tr.md)
 

@@ -32,11 +32,11 @@ Kargo, tutar 50 veya üzerindeyse ücretsiz. Testler 49, 50 ve 51’i kontrol ed
 
 Demo gerçek Python testlerini çalıştırıyor, dosyayı değiştiriyor ve örnek bir konuşmayı [COL’un Stop kancasına](../plugins/col/scripts/col/hooks.py) veriyor. Kancanın yanıtı ve denetim kaydı ayrı ayrı kontrol ediliyor. **COL eski sonucu fark ediyor. Hatayı yeniden çalıştırılan test buluyor.** Düzeltmeyi demo betiği yapıyor. Ajan mesajları önceden yazıldı, dil modeli çalıştırılmadı.
 
-### COL 0.4.1 ile doğrulama
+### COL 0.5.0 ile doğrulama
 
-28 Aralık 2026’da [`eb254e2`](https://github.com/cihanatak/lr-memory/commit/eb254e2859a114bdf1dbb124847219ea650e2688) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
+29 Aralık 2026’da [`f16952d`](https://github.com/cihanatak/lr-memory/commit/f16952deb69d501059274584aa262b0ecf7fb265) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
 
-[Depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52173082393) **370’i de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+28 Aralık 2026’da [depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52380301722) **389’u da** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
 
 [Ekran denetimi deneyi](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.tr.md) · Yazarın yedi haftalık çalışmasından, çoğu tarayıcı oyunlarına ait 2.783 tur ayrı bir deneyde yeniden oynatıldı. Kör değerlendirme yapan iki model, COL 0.4.0’ın 8 sorusundan 4’ünü, 0.4.1’in 7 sorusundan 6’sını yerinde buldu. Gereksiz soru bir üst bilgi değişikliğinden sonra geldi. Düzeltmede aynı turlar kullanıldığı için yeni işlerdeki isabet oranı bilinmiyor. Ajanların sorudan sonra ekrana bakıp bakmadığı ölçülmedi. Ayrı tutulan 40 kapanış mesajının 39’unda modeller uzlaştı. İki sürüm de bunların 35’inde aynı kararı verdi. Düzeltmede kullanılan 97 mesajda ise eşleşme sayısı 73’ten 84’e çıktı.
 
@@ -45,6 +45,8 @@ Demo gerçek Python testlerini çalıştırıyor, dosyayı değiştiriyor ve ör
 Bir rapor, 44.492 adayın tamamını kuyrukta gösterdi. Oysa bekleyenlerin sayısı yaklaşık 5.400’dü. İsteğe bağlı `/col:refute` komutuyla ikinci bir model yanıtı oturum kaydıyla karşılaştırır. Yanıt ve ilgili kayıt parçaları modele iletilebilir. Bu işlem Claude kotasını kullanır. Yukarıdaki çevrimdışı demo bu komutu çalıştırmaz.
 
 [`f014376` kaydındaki önceki pilot çalışmada](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md) inceleyici model 24 yanıtın 16’sında düzeltme önerdi. Değerlendirici modeller bu 16 yanıtın ilk ve düzeltilmiş hâllerini hangi sürümü okuduklarını bilmeden inceledi. Kasıtlı olarak değiştirilen sayılar hesaba katılmadı. **Yanıltıcı cümle sayısı düzeltme öncesinde 16, sonrasında 7 idi.** Sekiz yanıtta sayı azaldı, ikisinde arttı, altısında değişmedi. Örneklem tek bir kullanıcıya ait (çift yönlü işaret testi, p = 0,11).
+
+[COL 0.5.0 · Arka planda inceleme](https://github.com/cihanatak/lr-memory/blob/f16952deb69d501059274584aa262b0ecf7fb265/bench/refute/README.md) · Aynı yazarın önceki örneklem dışında kalan 30 yanıtında değerlendirici modeller 56 itirazın 40’ını yerinde buldu (%71, %95 güven aralığı %57–83). İtirazların 14’ünü yalnızca bir model değerlendirdi. Sadece kararı değiştirebilecek itirazlar konuşmayı bölseydi kesinti sayısı 25’ten 7’ye inerdi. Yazar bu kuralı sonuçları gördükten sonra seçti ve aynı örneklemde yeniden denedi. Arka planda inceleme varsayılan olarak kapalıdır ve açıldığında Claude kotasını kullanır.
 
 ## Sırada hangi durumu sınayalım?
 

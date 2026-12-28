@@ -43,6 +43,43 @@ also without knowing which version it was about.
 | ... that are plainly wrong | 9 | **3** |
 | Answers with at least one | 10 | 6 |
 
+## Round 3: 30 new answers, the reader unchanged
+
+A day later, with the rule for keeping or closing the background check written down first: closed below 70 percent right, or
+if fewer than half of the right objections could be corrected before the author's next message. 30 more answers from the same
+pool (seed 28, the first 24 left out), one reader per answer, 660 claims.
+
+| | |
+| --- | --- |
+| Objections the background check would have told | 56, on 25 of the 30 answers |
+| Upheld | **40 of 56** (71%; 95% interval over answers 57-83) |
+| ... of those it said would change a decision | **8 of 9** |
+| ... of those it called "wrong" / "overstated" | 18 of 23 / 21 of 31 |
+| Upheld and not called trivial by the judges | 29 of 56 |
+| Answers with an upheld sentence that misleads / that changes a decision | 17 / 4 of 30 |
+| Could be corrected before the author's next message (reading time + 3 minutes) | 26 of 40 |
+
+Each objection went to two Opus readers who did not know where it came from, a third where they split. 13 false objections
+were mixed in, written against sentences the record supports: all 13 were turned down. One of the eight judge runs was
+stopped by the model's safety filter and not repeated, so 14 of the 56 objections rest on one judge; where there were two, 31
+of 42 were upheld.
+
+One it found: asked to queue recently changed puzzles first and use group size second, Claude wrote that it had. The code it
+had written sorted by size first.
+
+It passed by one objection, and it is lower than round 1. Eight of the 25 answers it would have spoken on held nothing that
+mattered.
+
+So from COL 0.5.0 the background check wakes the conversation only for an objection that would change a decision. The others
+wait for the user's next message. The same 30 answers, replayed under the new rule: 7 wakes instead of 25, each with at least
+one upheld objection (19 of the 22 told in them), 18 answers whose objections wait, 5 with none. The rule was written after
+seeing this sample, so the 7 is a description, not a test of the rule.
+
+The path was also run in the real Claude Code (2.1.235) with a stand-in for the model, which shows that the messages arrive,
+not how well a model corrects itself. Five situations: the conversation was idle; Claude was at work; the user stopped that
+work and went on; the user typed ahead; the objection waited for the next message. In each it was told exactly once, and the
+correction was not read again.
+
 ## What this does and does not show
 
 - It is small: 16 pairs. The count fell in 8, rose in 2 and stayed in 6 (two-sided sign test, p = 0.11).

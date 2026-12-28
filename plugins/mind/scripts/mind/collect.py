@@ -289,9 +289,29 @@ def derived(kept: dict, files: dict, cut: float | None, now: float) -> dict:
                                                                     "rows of secrets.jsonl"))
     put("gate", "gate", lambda r: True, "rows", H("gate.jsonl satırları", "rows of gate.jsonl"))
     put("cue_reminders", "cue", lambda r: True, "reminders", H("cue.jsonl satırları", "rows of cue.jsonl"))
-    put("cue_rules", "cue", lambda r: isinstance(r.get("rules"), list), "rules",
-        H("cue satırlarında len(rules) toplamı", "sum of len(rules) over cue rows"),
-        value_of=lambda r: len(r["rules"]) if isinstance(r.get("rules"), list) else None)
+    how = H("cue satırlarındaki farklı kural adları; günlük dizi ilk hatırlatmayı sayar",
+            "different rule names in cue rows; the daily series counts a rule's first reminder")
+    named = [(ep, r["rules"]) for ep, r in kept.get("cue", ()) if isinstance(r.get("rules"), list)]
+    if "cue" not in kept:
+        out["cue_rules"] = missing("rules", ["cue.jsonl"], how)
+    elif not named:
+        out["cue_rules"] = unmeasured("rules", files["cue"], how)
+    else:
+        first = {}  # rule -> when it was reminded first; the same rule comes back many times
+        for ep, names in named:
+            for name in map(str, names):
+                if first.get(name) is None or (ep is not None and ep < first[name]):
+                    first[name] = ep
+        eps = [ep for ep in first.values() if ep is not None]
+        out["cue_rules"] = metric(len(first), "rules", files["cue"], how, status=status, window=window(eps, cut),
+                                  as_of=iso(max(eps)) if eps else None, series_=series(eps), blind=is_blind,
+                                  recent=bool(eps) and max(eps) > now - 86400)
+    put("reader_looks", "refute", lambda r: "told" in r, "answers",
+        H("okunmuş cevabın refute satırları (told alanı olanlar)", "refute rows of an answer that was read (with told)"))
+    put("reader_objections", "refute", lambda r: "told" in r, "objections",
+        H("refute satırlarında told toplamı: sohbete iletilen itirazlar",
+          "sum of told over refute rows: the objections passed to the conversation"),
+        value_of=lambda r: r["told"] if isinstance(r.get("told"), int) else None)
     put("scnc_reminders", "scnc_cue", lambda r: "again" not in r, "reminders",
         H("again alanı olmayan scnc_cue satırları", "scnc_cue rows without again"))
     put("scnc_third_after", "scnc_cue", lambda r: "again" in r, "streaks",
@@ -370,13 +390,15 @@ def collect_episodes(cfg: dict, now: float, sources: list, missing_paths: list) 
 
 
 def collect_sleep(cfg: dict, now: float, sources: list, missing_paths: list) -> dict:
-    """The nightly pass: how many dated reports exist and when the last pass ran. No report body is read."""
+    """The nightly pass: how many dated reports exist, when the last pass finished and when the last one was tried.
+    A try that failed must not read as a pass. No report body is read."""
     root = Path(cfg["sleep"])
     how_n = H("tarihli rapor sayısı (yalnız dosya adları okunur)", "dated reports (only file names are read)")
     if not root.is_dir():
         missing_paths.append(str(root))
         return {"sleep_passes": missing("passes", [root], how_n),
-                "sleep_last": missing("time", [root], H("son geçiş", "the last pass")),
+                "sleep_last": missing("time", [root], H("biten son geçiş", "the last finished pass")),
+                "sleep_try": missing("time", [root], H("son deneme", "the last try")),
                 "candidates": missing("candidates", [root / "candidates.json"], H("bekleyen adaylar",
                                                                                   "candidates waiting"))}
     stems = {}
@@ -384,36 +406,49 @@ def collect_sleep(cfg: dict, now: float, sources: list, missing_paths: list) -> 
         if folder.is_dir():
             for f in folder.iterdir():
                 if f.suffix in (".json", ".md") and DAY_RE.match(f.name) and "_dry" not in f.stem:
-                    stems[f.stem] = f.stem
+                    stems[f.stem] = f
     eps = []
-    for s in stems:
+    for s, f in stems.items():
         # a report is named by its local day (and time, in the public plugin); a bare day counts as its noon
         m = REPORT_RE.match(s)
         try:
             ep = datetime.strptime(f"{m.group(1)} {m.group(2) or '12'}{m.group(3) or '00'}",
                                    "%Y-%m-%d %H%M").timestamp()
-        except (ValueError, AttributeError):
+            if not m.group(2) and day(f.stat().st_mtime) == m.group(1):
+                ep = f.stat().st_mtime  # written on the day it is named for: its own hour is known
+        except (OSError, ValueError, AttributeError):
             continue
         eps.append(ep)
-    last, last_src = None, root
+    # state.json's last_run is written before the model is asked, so a night that failed has one too; a project's own
+    # time is written only when its pass came through
+    last, last_src, tried, tried_src = None, root, None, root
     state = root / "state.json"
     if state.is_file():
         try:
-            last = parse_ts(json.loads(state.read_text(encoding="utf-8")).get("last_run"))
-            last_src = state
+            data = json.loads(state.read_text(encoding="utf-8"))
+            tried, tried_src = parse_ts(data.get("last_run")), state
+            done = data.get("projects")
+            done = [t for t in map(parse_ts, done.values()) if t is not None] if isinstance(done, dict) else []
+            last, last_src = (max(done), state) if done else (None, state)
         except (OSError, ValueError, AttributeError):
-            last = None
-    if last is None and (root / "last-run.log").is_file():
-        last, last_src = (root / "last-run.log").stat().st_mtime, root / "last-run.log"
-    if last is None and eps:
+            pass
+    elif eps:
         last = max(eps)
+    if tried is None and (root / "last-run.log").is_file():
+        tried, tried_src = (root / "last-run.log").stat().st_mtime, root / "last-run.log"
     out = {"sleep_passes": metric(len(stems), "passes", [root], how_n, window=window(eps, None),
                                   as_of=iso(max(eps)) if eps else None, series_=series(eps),
                                   recent=last is not None and last > now - 86400)}
     out["sleep_last"] = metric(iso(last), "time", [last_src],
-                               H("state.json last_run, yoksa last-run.log değişme zamanı, yoksa en yeni rapor adı",
-                                 "state.json last_run, else last-run.log's modification time, else the newest "
-                                 "report name"), status="ok" if last else "missing", as_of=iso(last))
+                               H("state.json'da bir projenin son başarılı geçişi, o dosya yoksa en yeni rapor; "
+                                 "başarısız deneme ve okunacak şeyin olmadığı gece sayılmaz",
+                                 "the last pass that came through for a project in state.json, without that file the "
+                                 "newest report; a failed try and a night with nothing to read do not count"),
+                               status="ok" if last else "unmeasured", as_of=iso(last))
+    out["sleep_try"] = metric(iso(tried), "time", [tried_src],
+                              H("state.json last_run, yoksa last-run.log değişme zamanı; deneme başarısız da olabilir",
+                                "state.json last_run, else last-run.log's modification time; the try may have failed"),
+                              status="ok" if tried else "unmeasured", as_of=iso(tried))
     cand = root / "candidates.json"
     if cand.is_file():
         try:
@@ -501,9 +536,10 @@ def collect_memory(cfg: dict, now: float, sources: list, missing_paths: list) ->
             eps.append(ep)
         sources.append({"path": str(folder), "kind": "memory", "rows": n, "newest": None, "blind": False})
     out = {"rules": metric(n, "files", found, how, as_of=iso(max(eps)) if eps else None),
-           "rules_added": metric(n, "files", found, H("dosya adının sonundaki tarih, yoksa dosyanın oluşturulma zamanı",
-                                                     "the date at the end of the file name, else the file's creation "
-                                                     "time"), window=window(eps, None), series_=series(eps),
+           "rules_added": metric(sum(ep > now - 30 * 86400 for ep in eps), "files", found,
+                                 H("son 30 günün dosyaları: dosya adının sonundaki tarih, yoksa oluşturulma zamanı",
+                                   "files of the last 30 days: the date at the end of the file name, else the file's "
+                                   "creation time"), window=window(eps, None), series_=series(eps),
                                  recent=bool(eps) and max(eps) > now - 86400),
            "rules_with_cue": metric(cued, "files", found, H("frontmatter'da cue ile başlayan anahtarı olan kurallar",
                                                            "rules with a frontmatter key starting with cue")),

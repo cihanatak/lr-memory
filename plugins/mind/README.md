@@ -45,7 +45,7 @@ It writes `~/.claude/mind/panel.html` and opens it. The first run reads every tr
 ## What it reads
 
 - **COL's logs** (`~/.claude/col/*.jsonl`, or `COL_DATA`) and **LR Memory's folder** (`~/.claude/lr-memory`, or `LR_MEMORY_DATA`): rows per day, and the numbers their fields allow, such as turns checked, claims caught, predictions held and missed, keys stopped and rule reminders.
-- **Episodes and the nightly pass's folder:** file names and counts only. No report body is read.
+- **Episodes and the nightly pass's folder:** file names, counts and the times in its `state.json`. No report body is read. The last finished pass and the last try stand apart, so a night that failed does not read as a pass.
 - **Memory rules** (`~/.claude/projects/*/memory/*.md`): how many, of which type, how many carry a cue, how many were added each day.
 - **Transcripts** (`~/.claude/projects`, or `LR_MEMORY_TRANSCRIPTS`): sessions, compactions, context per call, shell failures and repeated failures, hypothesis lines, skill calls. Only counts and times are kept, in a per-file cache at `~/.claude/mind/cache.json`.
 

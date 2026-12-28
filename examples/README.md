@@ -32,11 +32,11 @@ Free shipping starts at 50. The tests check 49, 50 and 51. Changing `>=` to `>` 
 
 The script runs real Python tests, edits the file and feeds a synthetic conversation to the [COL Stop hook](../plugins/col/scripts/col/hooks.py). It checks the hook response and the audit log. **COL catches the stale report. The test rerun catches the bug.** The script performs the repair. No model generated the messages.
 
-### Verified with COL 0.4.1
+### Verified with COL 0.5.0
 
-On 28 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`eb254e2`](https://github.com/cihanatak/lr-memory/commit/eb254e2859a114bdf1dbb124847219ea650e2688). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
+On 29 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`f16952d`](https://github.com/cihanatak/lr-memory/commit/f16952deb69d501059274584aa262b0ecf7fb265). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
 
-The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52173082393) passed **370 tests in each of six configurations** across Linux, macOS and Windows.
+On 28 December 2026, the [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52380301722) passed **389 tests in each of six configurations** across Linux, macOS and Windows.
 
 [Screen check replay](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.md#what-was-measured-and-what-was-left-out) · In a separate replay of 2,783 turns from the author’s own work (seven weeks, mostly browser games), two models reviewing cases blind judged 6 of 7 prompts warranted with COL 0.4.1, up from 4 of 8 with 0.4.0. The remaining prompt followed a metadata edit. The same turns informed the fix, so precision on new work is unknown. The replay did not measure whether agents actually looked at the screen when prompted. On 40 held-out closing messages, the judges agreed on 39 and both versions matched their verdict on 35. On the 97 messages used for tuning, matches rose from 73 to 84.
 
@@ -45,6 +45,8 @@ The [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/
 A report put 44,492 jobs in the queue. That number counted all candidates. Only about 5,400 were waiting. The optional `/col:refute` command asks a second model to compare an answer with the session record. It uses Claude tokens and can send the answer and relevant excerpts to the model. The offline demo above never calls it.
 
 In an [earlier pilot documented at `f014376`](https://github.com/cihanatak/lr-memory/blob/f0143761dabf0c503c53aaaddc2a22b7971e21ad/bench/refute/README.md), a reviewer flagged 16 of 24 answers for correction. Model judges evaluated the original and revised versions of those 16 answers without knowing which was which. Excluding deliberately altered numbers, they counted **16 misleading sentences before correction and 7 after**. Eight answers improved, two got worse and six stayed the same. The sample comes from one user (two-sided sign test, p = 0.11).
+
+[COL 0.5.0 · Background review](https://github.com/cihanatak/lr-memory/blob/f16952deb69d501059274584aa262b0ecf7fb265/bench/refute/README.md) · On 30 further answers from the same author, model judges upheld 40 of 56 objections (71%, 95% interval 57–83%). Only one judge assessed 14 objections. In a replay, the conversation would have paused 7 times instead of 25 if only objections that could change a decision triggered a pause. The author chose the rule after seeing these answers and replayed it on the same sample. Background review is off by default and uses Claude tokens when enabled.
 
 ## What would you test next?
 

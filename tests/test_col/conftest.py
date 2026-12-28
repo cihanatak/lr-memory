@@ -27,7 +27,7 @@ def col_data(tmp_path, monkeypatch):
                         ("GIT_CONFIG_GLOBAL", tmp_path / "gitconfig")):
         monkeypatch.setenv(name, str(value))
     for name in ("COL_CLAIMS", "COL_PREDICT", "COL_SECRETS", "COL_REPOS", "COL_INQUIRY", "COL_REFUTE", "COL_CLAUDE",
-                 "COL_REFUTE_MODEL", "COL_SCREEN"):
+                 "COL_REFUTE_MODEL", "COL_REFUTE_WAKE", "COL_SCREEN"):
         monkeypatch.delenv(name, raising=False)
     return data
 
