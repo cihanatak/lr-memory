@@ -21,6 +21,7 @@ Kargo örneğinde **LR Memory** önceki kararı bulur. Tutar tam 50 olduğunda d
 | **COL**: okuyanı yanıltan cümle, [24 cevaptan okuyucunun itiraz ettiği 16'sında, kör okumada](bench/refute/README.md) | 16 | **7** |
 | **COL**: ... bunlardan kararı değiştiren | 3 | **0** |
 | **LR Memory**: [2. günün 1. günden hatırlaması gerekenler](bench/cross_session/DESIGN.md) | 20'de 3 | **20'de 12** |
+| **LR Memory**: [eski bir oturuma dayanan gerçek sorular, cevabı taşıyan kaynak](bench/recall/README.md) | 46'da 25, aynı dizinde tek seferlik aramayla (yalnız Claude Code değil) | **46'da 39**, kendi okuyucusuyla |
 | **LR Memory**: [dünkü oturumla ilgili sorular](bench/long_session/README.md) | 27'de 10 doğru | **27'de 27** |
 | **LR Memory**: [bir kez, laf arasında söylenen bir sınır](bench/cross_session/shelf/DESIGN.md) | 3'te 3 unutuldu | **3'te 3 uyuldu** (uyku açık) |
 | **LR Memory**: [uzun bir günün ertesinde işe dönmek, aynı 12 bilginin 9'u](bench/cross_session/SAVINGS.md) | 0,97–1,45M token, dünkü oturumu sürdürerek | **0,20–0,27M token**, yeni oturumda |
@@ -90,10 +91,10 @@ Uzun Claude Code oturumları, sohbet özetlenince işin ipini kaybeder. Her yeni
 
 1. **Özetlemeyi aşan çalışma notu.** Claude Code sohbeti özetlemeden hemen önce bir kanca kaydı okur. Özetlerin en çok kaybettiklerini saklar: son mesajlarının birebir hâli, açık işler, değişen dosyalar, commit'ler ve son test sonuçları. Özetlemeden hemen sonra bunlardan çıkan kısa bir not (en çok 6.000 karakter) tam kayda giden yolla birlikte yeni bağlama geri konur.
 2. **İpucu: önceki turlar kendiliğinden geri gelir.** Claude isteğini okumadan önce bir kanca, bu projenin önceki oturumlarında isteğin sözcükleriyle arama yapar. Geri getirdiği turlar, her biri senin söylediğin ve verilen cevapla birlikte, birebir Claude'un önüne konur: en çok üç tur, her biri oturum başına bir kez. Geçen hafta verdiğin bir gerekçe ya da Claude'un dün ölçtüğü bir sayı, kimsenin aramayı akıl etmesine gerek kalmadan oradadır.
-3. **Bütün geçmiş oturumlarda arama.** Claude Code'un `~/.claude/projects` altında tuttuğu bütün kayıtlar için yerel bir arama dizini: senin mesajların, Claude'un cevapları, commit'ler, komutlar, özetler, alt ajan raporları ve hafıza dosyaları. `recall` becerisi, daha önce yapılmış bir şeyi yeniden yapmadan ya da tahmin etmeden önce Claude'a bu dizinde aratır. Cevap tarih, oturum ve commit ile gelir.
+3. **Bütün geçmiş oturumlarda arama.** Claude Code'un `~/.claude/projects` altında tuttuğu bütün kayıtlar için yerel bir arama dizini: senin mesajların, Claude'un cevapları, commit'ler, komutlar, özetler, alt ajan raporları ve hafıza dosyaları. `recall` becerisi soruyu kendi bağlamı olan küçük bir okuyucuya verir; okuyucu arar, bulduğunu açar ve cevabı tarih, oturum ve commit ile getirir. [46 gerçek soruda](bench/recall/README.md) 39'unda cevabı taşıyan bir kaynak getirdi; aynı kayıtta tek seferlik arama 25'inde getirmişti.
 4. **Uyku: kendi sözlerin hafızaya döner.** Açarsan günde bir kez, ya da her `/lr-memory:sleep` çalıştırdığında, bir geçiş her projede son geçişten beri söylediklerini okur. Verdiğin kalıcı kurallar, düzeltmeler ve bilgiler, geçerken andığın bir sınır bile, Claude Code'un kendi hafıza klasörüne yazılır; sonraki her oturum onu yükler. Olan bir şeyden çıkarılan ders ise başka bir geçiş onu yeni bir kanıtla destekleyene kadar bekler.
 
-Not, ipucu ve arama için sunucu, ağ ya da model çağrısı gerekmez. Modeli çağıran tek parça uykudur: yeni mesajı olan her proje için bir kez, yalnız sen çalıştırınca ya da açınca. Hepsi Python'un standart kütüphanesi, dört kanca ve iki beceriden oluşur.
+Not, ipucu ve dizin için sunucu, ağ ya da model çağrısı gerekmez. Modeli iki parça çağırır: recall, yani geçmiş sorulunca senin oturumunda çalışan bir Sonnet okuyucusu (soru başına yaklaşık 180.000 token, neredeyse hepsi kendi küçük bağlamının yeniden okunması) ve uyku, yeni mesajı olan her proje için bir kez, yalnız sen çalıştırınca ya da açınca. Hepsi Python'un standart kütüphanesi, dört kanca, iki beceri ve bir ajandan oluşur.
 
 ## Kullanım
 
@@ -209,7 +210,7 @@ Testler yalnız geçici klasörler kullanır. Gerçek `~/.claude`'u hiç okumaz,
 
 ## Zihin paneli ve 13 amaç
 
-[Mind](plugins/mind/README.tr.md) (`/plugin install mind@living-runtime`), katmanın ne durumda olduğunu gösteren tek bir yerel sayfadır; her sayı kendi dosyalarınızdan okunur. Eklentilerin parçası olduğu katmanın on üç amacı vardır; [docs/AIMS.tr.md](docs/AIMS.tr.md) her birinin nerede durduğunu, tutmayanları da, yazar.
+[Mind](plugins/mind/README.tr.md) (`/plugin install mind@living-runtime`), katmanın sizin için ne yaptığını gösteren tek bir yerel sayfadır: geçmişte neyi buldu, okuyucusu hangi cümleye itiraz etti, hangi sözünüzü kural diye yazdı; her satır bilgisayarınızdaki bir kayıttan okunur. Altında onunla ve onsuz ölçülmüş farklar ve henüz işe yaramayanlar durur. Eklentilerin parçası olduğu katmanın on üç amacı vardır; [docs/AIMS.tr.md](docs/AIMS.tr.md) her birinin nerede durduğunu, tutmayanları da, yazar.
 
 LR Memory, yazarın ajan çalışma ortamı LR'den (Living Runtime) ayrıldı. Orada Ekim 2026'dan beri çalışıyor.
 

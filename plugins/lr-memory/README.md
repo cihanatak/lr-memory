@@ -4,8 +4,8 @@ A fresh Claude Code session knows nothing of yesterday. LR Memory brings yesterd
 
 - **The cue.** Before Claude reads a prompt, a hook searches this project's earlier sessions with the prompt's words and puts the turns it brings back in front of Claude, word for word: three at most, each once a session. No model call.
 - **The note.** Right before a compaction, your last messages, the open tasks, the changed files, the commits and the latest test results are kept word for word. Right after, a short note made from them goes back into the fresh context.
-- **Recall.** A local SQLite FTS5 index over every past session. The `recall` skill searches it before redoing or guessing anything that happened earlier, and answers with the date, the session and the commit.
-- **Sleep, when you turn it on.** Once a day, or when you run `/lr-memory:sleep`, the rules, corrections and facts you stated go into Claude Code's own memory folder, each backed by your own words. It is the one part that calls the model.
+- **Recall.** A local SQLite FTS5 index over every past session. The `recall` skill gives the question to a small Sonnet reader with its own context, which searches it, opens what it finds and answers with the date, the session and the commit. On 46 real questions it brought back a source that holds the answer to 39, one-shot searches over the same record to 25 ([how it was measured](https://github.com/cihanatak/lr-memory/blob/main/bench/recall/README.md)). Claude Code asks once whether the skill may run; that approval covers the reader's own searches.
+- **Sleep, when you turn it on.** Once a day, or when you run `/lr-memory:sleep`, the rules, corrections and facts you stated go into Claude Code's own memory folder, each backed by your own words. Sleep and recall are the parts that call the model.
 
 On the author's cross-session bench (Sonnet 5.5, five chains), a fresh day-2 session passed 12 of 20 memory checks with LR Memory and 3 of 20 with Claude Code alone, at the same tokens. The benches, and what they do not show: [Measured on the author's machine](https://github.com/cihanatak/lr-memory#measured-on-the-authors-machine).
 

@@ -1,37 +1,41 @@
 ---
 name: recall
-description: Finds how something was done, decided, measured or said in earlier Claude Code sessions, from the word-for-word record of every past session (the user's messages, the assistant's notes, commits, commands, compaction summaries, subagent reports and memory files), and answers with the source instead of guessing. Use whenever the user points to the past, such as "how did we", "last time", "what did we decide", "do you remember", "in the previous session", "what was that", "which commit", "when did we", "nasıl yapmıştık", "daha önce", "geçen sefer", "ne karar vermiştik", "hatırlıyor musun" or "hangi commit". Use it yourself, unasked, before redoing, assuming or guessing anything that was done, decided or measured earlier and is not in the current context, such as after a compaction, in a session about an old project, or when a past number or reason is needed. Not for how the code is now; read the code for that.
+description: Answers "how did we do that", "what did we decide", "what did I say" from the word-for-word record of every past Claude Code session, with date, session and commit. A small reader with its own context does the searching, so yours stays clean. Use when the user points to the past: "how did we", "last time", "remember when", "which commit", "nasıl yapmıştık", "geçen sefer", "daha önce", "ne karar vermiştik", "hatırlıyor musun". Use it unasked before redoing, assuming or guessing anything done, decided or measured earlier that is not in your context, such as after a compaction, in an older project, or when a past number or reason is needed. The reader does not see this conversation: in args give the question, the user's own words, the project, file, person or product names, the rough date and what the answer is for. Not for how the code is now; read the code for that.
+argument-hint: <question; the user's words; project, names, rough date; what it is for>
+context: fork
+agent: lr-memory:recall
+model: sonnet
+background: false
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" search:*), Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" show:*)
 ---
 
-# Recall: find it in the record, don't guess
+You are the long-term memory of an AI assistant. It asks about something that was said, decided, measured or done in an earlier session and is not in its context. Find the record, read it, and answer with the source.
 
-Claude Code keeps every past session word for word in `~/.claude/projects/*/*.jsonl`. lr-memory keeps a local search index over them. The index covers the user's words, the assistant's notes and answers, commits, command descriptions, compaction summaries, subagent reports and the memory files. A search costs no model tokens and usually takes under a second. It prints a few short hits, each with its local date and time, session and row.
+QUESTION:
+$ARGUMENTS
 
-## Steps
+## Searching
 
-1. **Choose the words the record would contain, not the question.** Rare words work best: file, function and command names (`keyscan.py`, `listed_commits`), error text, numbers, commit hashes, and the user's own phrasing. Use two to five words per query.
-2. **Search with two or three variants in one Bash call.** Vary the language, try a synonym, add a file name:
-   ```bash
-   sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" search comparator unit minutes; sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" search compare predict.py --kind commit,assistant
-   ```
-   When there are too many hits, narrow them:
-   - `--kind`: user, assistant, commit, step, summary, report, memory or prompt
-   - `--since 2026-10-20`
-   - `--session 3f2a9c1e`
-   - `-k 5`
-3. **Open the one or two hits that look right**, for example `sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" show 3f2a9c1e:5852`. This prints the turn around that row: what the user and the assistant wrote, plus the commands and files right next to it. Tool output is left out.
-4. **Answer from what you read, and cite it.** Give the date and time, the session (first 8 characters) and the commit hash when there is one. Quote the user's words exactly when they matter. If the record and today's code disagree, say so; the code is what is true now.
-5. **If three variants find nothing, say so.** Name what you searched and say it was not in the record. Do not fill the gap from general knowledge or from what seems likely.
+Claude Code keeps every past session word for word in `~/.claude/projects/*/*.jsonl`; lr-memory keeps a local search index over them.
 
-## How matching works
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" search <2-5 telling words> [-k 8] [--kind user,assistant,commit,step,summary,report,memory] [--since 2026-10-20] [--session 3f2a9c1e]
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/run.sh" show <source> <the words you look for>      # the hit at length, at those words, and the turn around it
+```
 
-- **Word forms.** Letters are folded (ı→i, ş→s, ç→c, ğ→g, ö→o, ü→u, accents dropped) and each word is cut to its first five letters, so `düzeltmiştik` also finds `düzeltme` and `comparator` finds `compare`. A hit with the whole word ranks above one with only the cut form.
-- **Short words.** Two-letter words (db, ui, js) match only as whole words.
-- **Names.** A name containing `_`, `.` or `-` (`listed_commits`, `predict.py`, `58.2`) is matched as the whole name.
-- **Ranking.** A hit scores by how rare its matching query words are, so one exact name outweighs several common words. A long query of common words ranks noise; prefer fewer, rarer words.
-- **Scope.** Hits come from all projects. A `prompt` hit is a script's prompt (`claude -p`, the Agent SDK), not the user's words.
-- **Freshness and keys.** Each search first indexes whatever was written since the last one. The first search on a long history may say the index is still being built; search again to cover the older sessions. Key-shaped strings are masked as `[secret]`.
+- Choose the words the record would contain, not the words of the question: file, project, person and product names, error text, numbers, commit hashes, the user's own phrasing. Words are cut to their first five letters and rare words weigh most, so a long query of common words brings noise.
+- Run two or three searches in one call, joined by `;`. When nothing fits, try a synonym, the other language the user writes in, a narrower or a wider period.
+- `summary` hits and later mentions are second-hand. Find the row where the work was done or the decision was said, and open it with `show`; do not answer from a snippet.
+- Stop and ask: does what I have answer the question, or is it only about the same subject? If only the subject, search on.
+- Search once more for a later decision on the same matter; if there is one, that one holds.
+- At most 12 calls. Use only these two commands. The first search on a long history may say that the index is still being built; search again to cover the older sessions.
 
-## Cost
+## The answer
 
-A search prints about 0.4–1.2 KB, a few hundred tokens. A `show` prints up to about 7 KB. Grepping the raw `.jsonl` files instead prints every matching JSON row with its tool output (0.3–4.5 MB for the same words in one measured history) and misses other word forms.
+At most 150 words of plain text:
+
+1. What was decided, done or measured, with its numbers and its reason. If it changed later, what holds now and when it changed.
+2. The user's words, verbatim and in quotation marks, when they matter.
+3. The source of each fact: date and time, `<first 8 characters of the session>:<row>`, and the commit hash when there is one. A memory file has its own form of source; the date a search prints for it is when the file last changed, not when the decision was made.
+
+If you did not find it, begin with "Not in the record" and say what you searched for. Do not fill a gap from general knowledge, and mark a guess as a guess.

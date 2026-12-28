@@ -21,6 +21,7 @@ The demo uses scripted messages and real Python tests. Once downloaded, it runs 
 | **COL**: sentences that mislead, [in the 16 of 24 answers its reader objected to, read blind](bench/refute/README.md) | 16 | **7** |
 | **COL**: ... of those, sentences that change a decision | 3 | **0** |
 | **LR Memory**: [what day 2 had to remember from day 1](bench/cross_session/DESIGN.md) | 3 of 20 | **12 of 20** |
+| **LR Memory**: [real questions that lean on an earlier session, a source that holds the answer](bench/recall/README.md) | 25 of 46, with one-shot searches over the same index, not Claude Code alone | **39 of 46**, with its reader |
 | **LR Memory**: [questions about yesterday's session](bench/long_session/README.md) | 10 of 27 right | **27 of 27** |
 | **LR Memory**: [a limit mentioned once, in passing](bench/cross_session/shelf/DESIGN.md) | ignored in 3 of 3 | **kept in 3 of 3** (sleep on) |
 | **LR Memory**: [back to work after a long day, same 9 of 12 facts](bench/cross_session/SAVINGS.md) | 0.97–1.45M tokens, by resuming yesterday's session | **0.20–0.27M tokens**, in a fresh one |
@@ -98,10 +99,10 @@ Long Claude Code sessions lose their thread when the conversation is compacted. 
 
 1. **A working note across compaction.** Right before Claude Code compacts a conversation, a hook reads the transcript and keeps what summaries tend to lose: your last messages word for word, the open tasks, the files changed, the commits and the latest test results. Right after, a short note made from them (at most 6,000 characters) goes back into the fresh context, with a pointer to the full record.
 2. **The cue: earlier turns come back on their own.** Before Claude reads your prompt, a hook searches this project's earlier sessions with the prompt's words. The turns it brings back, each with what you said and what was answered, go in front of Claude word for word: three at most, each once a session. A reason you gave last week, or a number Claude measured yesterday, is there without anyone having to think of looking for it.
-3. **Recall over every past session.** A local search index over all the transcripts Claude Code keeps in `~/.claude/projects`: your messages, Claude's answers, commits, commands, compaction summaries, subagent reports and memory files. The `recall` skill makes Claude search it before redoing or guessing anything that happened earlier, and answer with the date, the session and the commit.
+3. **Recall over every past session.** A local search index over all the transcripts Claude Code keeps in `~/.claude/projects`: your messages, Claude's answers, commits, commands, compaction summaries, subagent reports and memory files. The `recall` skill hands the question to a small reader with its own context, which searches, opens what it finds and brings back the answer with the date, the session and the commit. [On 46 real questions](bench/recall/README.md) it brought back a source that holds the answer to 39; one-shot searches over the same record did so for 25.
 4. **Sleep: your own words become memory.** Once a day if you turn it on, or whenever you run `/lr-memory:sleep`, a pass reads what you said in each project since the last pass. The standing rules, corrections and facts you gave, even a limit you mentioned in passing, go into Claude Code's own memory folder, which every later session loads. A lesson inferred from what happened waits until a later pass backs it with new evidence.
 
-The note, the cue and the search need no server, no network and no model calls. Sleep is the one part that calls the model: once per project with new messages, and only when you run it or turn it on. It is all Python's standard library, four hooks and two skills.
+The note, the cue and the index need no server, no network and no model calls. Two parts call the model: recall, a Sonnet reader that runs in your session when Claude or you ask about the past (about 180,000 tokens a question, nearly all of it its own small context read again), and sleep, once per project with new messages, only when you run it or turn it on. It is all Python's standard library, four hooks, two skills and one agent.
 
 ## Use
 
@@ -217,7 +218,7 @@ The tests use temporary folders only. They never read your real `~/.claude`, sta
 
 ## The mind panel and the 13 aims
 
-[Mind](plugins/mind/README.md) (`/plugin install mind@living-runtime`) is one local page that shows how the layer is doing, every number read from your own files. The layer it was built for has thirteen aims, and [docs/AIMS.md](docs/AIMS.md) says where each stands, the ones that fail included.
+[Mind](plugins/mind/README.md) (`/plugin install mind@living-runtime`) is one local page that shows what the layer did for you: what it found in the past, which sentence its reader objected to, which of your words it wrote down as a rule, each line read from a log on your machine. Below that come the differences measured with and without it, and what does not work yet. The layer it was built for has thirteen aims, and [docs/AIMS.md](docs/AIMS.md) says where each stands, the ones that fail included.
 
 The plugins are cut out of LR (Living Runtime), the author's agent runtime, where they have run since October 2026.
 

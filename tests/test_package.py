@@ -43,6 +43,20 @@ def test_each_skill_names_itself_and_its_launcher():
         encoding="utf-8").split("---")[1], re.M)
 
 
+def test_recall_runs_in_a_reader_of_its_own():
+    """bench/recall: the reader brought back a source that holds the answer to 39 of 46 questions, one-shot searches to 25."""
+    front = (PLUGIN / "skills" / "recall" / "SKILL.md").read_text(encoding="utf-8").split("---")[1]
+    keys = dict(re.findall(r"^([\w-]+): (.+)$", front, re.M))
+    assert (keys["context"], keys["agent"], keys["model"], keys["background"]) == ("fork", "lr-memory:recall", "sonnet", "false")
+    # 29 Dec, real Claude Code: without these the reader's every search was refused or asked about
+    for command in ("search", "show"):
+        assert f'Bash(sh "${{CLAUDE_PLUGIN_ROOT}}/scripts/run.sh" {command}:*)' in keys["allowed-tools"]
+    text = (PLUGIN / "skills" / "recall" / "SKILL.md").read_text(encoding="utf-8")
+    assert "$ARGUMENTS" in text and "run.sh\" show <source> <the words" in text
+    agent = dict(re.findall(r"^([\w-]+): (.+)$", (PLUGIN / "agents" / "recall.md").read_text(encoding="utf-8").split("---")[1], re.M))
+    assert (agent["name"], agent["tools"], agent["model"]) == ("recall", "Bash", "sonnet")  # it can search and nothing else
+
+
 def test_nothing_personal_ships():
     """The package was cut out of a personal setup: no path, user name, port or session of it may remain."""
     # the time zone note is matched as written: blind to case it would find "tsi" in "outside"

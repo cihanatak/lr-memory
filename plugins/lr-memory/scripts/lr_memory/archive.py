@@ -32,6 +32,7 @@ FOLD = str.maketrans({"ı": "i", "İ": "i", "I": "i", "ş": "s", "Ş": "s", "ğ"
                       "Û": "u", "’": "'"})
 MAX_LINE = 1 << 20  # rows larger than this carry images or bulk tool output, never indexed
 CHUNK = 1500
+OPENED = 5000  # characters of the row that was asked for; its neighbours get 1,200
 BUDGET_S = 40.0  # a search indexes at most this long, newest sessions first; the rest waits for the next run
 STALE_LOCK_S = 3600
 COMMIT_OUT = re.compile(r"\[([\w./+-]+) ([0-9a-f]{7,12})\] ([^\n]{1,160})")
@@ -55,14 +56,14 @@ TEXT = {
                       "cover them)",
            "none": "Nothing found. Search again with other words: a synonym, the other language, a file, function "
                    "or error name. Do not guess.",
-           "more": "open one: {cmd} show <ref>",
+           "more": "open one at the words you look for: {cmd} show <ref> <words>",
            "fts": "lr-memory needs SQLite with FTS5, and this Python's SQLite lacks it."},
     "tr": {"terms": "terimler: ",
            "pending": "(dizin hâlâ kuruluyor: eski {n} oturum dosyası henüz içinde değil; onları da kapsamak için "
                       "yeniden ara)",
            "none": "Bulunamadı. Başka sözcüklerle ara: eş anlamlısı, öbür dildeki karşılığı, dosya, işlev ya da hata "
                    "adı. Tahmin etme.",
-           "more": "birini aç: {cmd} show <kaynak>",
+           "more": "birini aradığın sözcüklerin yerinde aç: {cmd} show <kaynak> <sözcükler>",
            "fts": "lr-memory FTS5'li SQLite ister; bu Python'un SQLite'ında yok."},
 }
 LABELS = {
@@ -423,15 +424,41 @@ def where(hit: dict) -> str:
     return hit["ref"] if hit["kind"] == "memory" else f"{hit['session'][:8]}:{hit['ref'].rpartition(':')[2]}"
 
 
-def show(ref: str, around: int = 40, budget: int = 7000, lang: str = "en") -> str:
-    """The turn around a hit: what the user and the assistant wrote within `around` rows, and the commands run and
-    files changed right next to it, without tool output. Over budget, the rows nearest the hit are kept."""
+def _part(text: str, words: str, width: int = OPENED) -> str:
+    """The row that was asked for: whole when it fits, else the stretch that holds the most of `words`, else its two
+    ends. A report or a summary runs to tens of thousands of characters, and a hit sits anywhere in it."""
+    text = text.strip()
+    if len(text) <= width:
+        return text
+    pats, folded = [_pattern(w) for w in _words(_terms(words))], fold(text)
+    at = sorted((m.start(), i) for i, p in enumerate(pats) for m in p.finditer(folded))[:2000]
+    if not at:
+        return text[:width * 2 // 3].rstrip() + "\n[…]\n" + text[-(width // 3):].lstrip()
+    best, start, left, inside = 0, 0, 0, {}
+    for right, (pos, i) in enumerate(at):  # the window that holds the most different words, then the most of them
+        inside[i] = inside.get(i, 0) + 1
+        while pos - at[left][0] > width * 2 // 3:
+            j = at[left][1]
+            inside[j] -= 1
+            if not inside[j]:
+                del inside[j]
+            left += 1
+        score = len(inside) * 1000 + right - left
+        if score > best:
+            best, start = score, max(0, at[left][0] - width // 6)
+    return ("[…]\n" if start else "") + text[start:start + width].strip() + ("\n[…]" if start + width < len(text) else "")
+
+
+def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words: str = "") -> str:
+    """The turn around a hit: the hit itself at length (of a long row, the part that holds `words`), what the user and
+    the assistant wrote within `around` rows, and the commands run and files changed right next to it, without tool
+    output. Over budget, the rows nearest the hit are kept."""
     lab = LABELS.get(lang, LABELS["en"])
     if ref.startswith("memory:"):
         project, _, name = ref[7:].rpartition("/")
         p = common.PROJECTS / project / "memory" / f"{name}.md"
         ok = NAME.fullmatch(project) and NAME.fullmatch(name) and ".." not in ref and p.is_file()
-        return keys.mask(p.read_text(encoding="utf-8", errors="replace"))[:8000] if ok else lab["missing"]
+        return _part(keys.mask(p.read_text(encoding="utf-8", errors="replace")), words, 8000) if ok else lab["missing"]
     session, _, line = ref.rpartition(":")
     ok = re.fullmatch(r"[0-9A-Za-z-]+", session) and line.isdigit()
     paths = sorted(common.PROJECTS.glob(f"*/{session}*.jsonl")) if ok else []
@@ -451,19 +478,22 @@ def show(ref: str, around: int = 40, budget: int = 7000, lang: str = "en") -> st
             if not isinstance(row, dict) or row.get("isSidechain"):
                 continue
             when, near, lines = common.local(str(row.get("timestamp", ""))), abs(n - want) <= 6, []
+            cut = (lambda t: _part(t, words)) if n == want else (lambda t: t.strip()[:1200])
             said = common.user_text(row)
             if said:
-                lines.append(f"[{lab['prompt'] if common.scripted(row) else lab['user']} {when}] {said[:1200]}")
+                lines.append(f"[{lab['prompt'] if common.scripted(row) else lab['user']} {when}] {cut(said)}")
             for b in common.blocks(row) if not said else []:
                 inp = b.get("input") or {}
                 if b.get("type") == "text" and row.get("type") == "assistant" and b.get("text", "").strip():
-                    lines.append(f"[{lab['assistant']} {when}] {b['text'].strip()[:1200]}")
+                    lines.append(f"[{lab['assistant']} {when}] {cut(b['text'])}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Bash", "PowerShell"):
                     lines.append(f"[{lab['command']}] {inp.get('description') or str(inp.get('command', ''))[:160]}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Edit", "Write", "NotebookEdit"):
                     lines.append(f"[{lab['file']}] {inp.get('file_path') or inp.get('notebook_path', '')}")
             if n == want and not lines:
-                lines = [f"[{kind} {when}] {text.strip()[:1200]}" for kind, text in _docs(row, _fresh())]
+                found = _docs(row, _fresh()) or [("report", common.result_text(b)) for b in common.blocks(row)
+                                                 if b.get("type") == "tool_result"]  # an agent's report, by its row
+                lines = [f"[{kind} {when}] {cut(text)}" for kind, text in found]
             entries += [(abs(n - want), n, f"{'>>' if n == want else '  '} {keys.mask(x)}") for x in lines]
     keep, used = set(), 0
     for dist, n, x in sorted(entries, key=lambda e: e[0]):

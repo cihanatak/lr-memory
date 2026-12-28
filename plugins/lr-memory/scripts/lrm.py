@@ -1,7 +1,7 @@
 """lr-memory from a shell, and the entry point of its Claude Code hooks.
 
   lrm.py search <words> [-k 8] [--kind user,commit] [--since 2026-10-20] [--session 3f2a9c1e]
-  lrm.py show <ref>          the turn around a hit; ref as a hit prints it (3f2a9c1e:1234, memory:<project>/<name>)
+  lrm.py show <ref> [words]  the turn around a hit; ref as a hit prints it (3f2a9c1e:1234, memory:<project>/<name>)
   lrm.py update [--background]
   lrm.py sleep [--dry-run] [--hours 48] [--project <name>] [--background]
                              turn what the user said since the last pass into memory files (one claude -p per project)
@@ -50,7 +50,9 @@ def main(argv: list | None = None) -> int:
     s.add_argument("--kind", default="", help="user,assistant,commit,step,summary,report,memory,prompt")
     s.add_argument("--since", default="", help="YYYY-MM-DD")
     s.add_argument("--session", default="", help="a session id or its first characters")
-    sub.add_parser("show", help="the turn around a hit").add_argument("ref")
+    w = sub.add_parser("show", help="the turn around a hit")
+    w.add_argument("ref")
+    w.add_argument("words", nargs="*", help="of a long row, open the part that holds these")
     sub.add_parser("update", help="index what is new").add_argument("--background", action="store_true")
     z = sub.add_parser("sleep", help="turn what the user said since the last pass into memory files")
     z.add_argument("--dry-run", action="store_true", help="show what would be written, write nothing")
@@ -74,7 +76,7 @@ def main(argv: list | None = None) -> int:
         if a.cmd == "search":
             common.say(archive.report(" ".join(a.words), a.k, a.kind, a.since, a.session))
         elif a.cmd == "show":
-            common.say(archive.show(a.ref, lang=common.lang()))
+            common.say(archive.show(a.ref, lang=common.lang(), words=" ".join(a.words)))
         elif a.background:
             archive.background_update()
         else:
