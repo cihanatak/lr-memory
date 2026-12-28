@@ -116,21 +116,21 @@ def log_error(e: BaseException) -> None:
         pass
 
 
-def _state(session: str) -> Path:
+def state_file(session: str) -> Path:
     name = re.sub(r"[^\w-]", "_", session)[:100] or "none"
     return DATA / "state" / f"{name}.json"
 
 
 def load_state(session: str) -> dict:
     try:
-        data = json.loads(_state(session).read_text(encoding="utf-8"))
+        data = json.loads(state_file(session).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
 
 def save_state(session: str, state: dict) -> None:
-    f = _state(session)
+    f = state_file(session)
     f.parent.mkdir(parents=True, exist_ok=True)
     text, part = json.dumps(state, ensure_ascii=False), f.with_suffix(f".{os.getpid()}.tmp")
     part.write_text(text, encoding="utf-8")

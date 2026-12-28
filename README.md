@@ -49,8 +49,9 @@ In 24 answers drawn from the author's own work, 11 held a sentence that misleads
 reader's objections were right 31 times out of 36, and 40 out of 56 in 30 new answers under stricter judges.
 [How it was measured](bench/refute/README.md).
 
-Set `COL_REFUTE=on` and it runs by itself, in the background, after each longer answer with numbers in it: you hear from
-it only when something does not hold. It calls the model with your own login, so it is off until you ask for it.
+Set `COL_REFUTE=on` and it runs by itself, in the background, after each longer answer with numbers in it. It interrupts
+only for a mistake that would change a decision. A smaller one waits for your next message, and Claude adds a short
+correction to its reply. It calls the model with your own login, so it is off until you ask for it.
 
 COL also checks, with no model and no tokens: a commit the answer names must exist, a file must be on disk, a test count
 must appear in real test output, tests called passing must have run after the last code change, an interface that changed

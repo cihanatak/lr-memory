@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from col import claims, common, handover, inquiry, keyscan, outcome, predict, screen
+from col import claims, common, handover, inquiry, keyscan, outcome, predict, refute, screen
 from col.text import t
 
 
@@ -32,7 +32,8 @@ def session_start(data: dict) -> None:
 
 
 def prompt(data: dict) -> None:
-    """The language the user writes in, for the blocks of this session; and the predictions whose result is due."""
+    """The language the user writes in, for the blocks of this session; the predictions whose result is due; and what the
+    independent reader found wrong in an earlier answer and did not wake the conversation for."""
     sid = data.get("session_id", "")
     if not sid:
         return
@@ -42,8 +43,16 @@ def prompt(data: dict) -> None:
         state["lang"] = common.lang(text, state.get("lang", ""))
     due = predict.reminder(sid, state, state.get("lang") or common.lang()) if common.setting("predict") != "off" else ""
     common.save_state(sid, state)
-    if due:
-        common.emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": due}})
+    found = ""
+    own_words = common.user_text({"type": "user", "message": {"content": str(data.get("prompt", ""))}})
+    if common.setting("refute", "off") == "on" and own_words and not own_words.startswith("Another Claude session"):
+        try:
+            found = refute.waiting(sid)
+        except Exception as e:  # a broken note must not cost the reminder
+            common.log_error(e)
+    note = "\n\n".join(x for x in (found, due) if x)
+    if note:
+        common.emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}})
 
 
 def pre_tool(data: dict) -> None:

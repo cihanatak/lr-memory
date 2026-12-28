@@ -14,7 +14,7 @@ COL o dış işareti getirir.
 
 **0. Güvenmek üzere olduğunuz cevap için bağımsız bir okuyucu.** `/col:refute`, Claude'un son cevabını konuşmayı görmemiş ikinci bir modele verir; elinde tek araç vardır: konuşmanın o cevaba kadarki kendi kaydında arama. Amacı çürütmektir. Yazarın kendi işinden 24 cevabın 11'inde yanıltan bir cümle vardı, COL'un mekanik denetimi hiçbirini işaretlememişti; okuyucunun itirazları 36'da 31 kez, 30 yeni cevapta daha sıkı hakemlerle 56'da 40 kez haklı çıktı (kararı değiştirir dediklerinde 9'da 8). Bunlarla düzeltilince aynı 16 cevapta, kör okumada, yanıltan cümle 16'dan 7'ye, kararı değiştiren cümle 3'ten 0'a indi. [Nasıl ölçüldü, sınırları ne](../../bench/refute/README.md).
 
-`COL_REFUTE=on` ile 60 sözcük ve dört sayıdan uzun her cevaptan sonra arka planda kendiliğinden çalışır. Bir itiraz, ancak gösterdiği satır kayıtta varsa ve alıntıladığı sözleri taşıyorsa sayılır; o zaman Claude'u uyandırır, Claude yoklar ve size kısa bir düzeltme yazar. Sizin oturumunuzla `claude -p` başlatır ve sizin tokenınızı harcar, bu yüzden siz açana kadar kapalıdır.
+`COL_REFUTE=on` ile 60 sözcük ve dört sayıdan uzun her cevaptan sonra arka planda kendiliğinden çalışır. Bir itiraz, ancak gösterdiği satır kayıtta varsa ve alıntıladığı sözleri taşıyorsa sayılır. Kararı değiştirebilecek bir itiraz Claude'u uyandırır; Claude yoklar ve size kısa bir düzeltme yazar. Yalnız yanıltan bir itiraz araya girmez: Claude onu sonraki mesajınızla birlikte alır, haklıysa düzeltmeyi o cevaba ekler. Yazarın 30 cevabında her itirazda uyandırmak 25 kez araya girerdi; bu kural 7 kez giriyor ve her birinde hakemlerin haklı bulduğu en az bir itiraz var. Sizin oturumunuzla `claude -p` başlatır ve sizin tokenınızı harcar, bu yüzden siz açana kadar kapalıdır.
 
 Geri kalanı model istemez:
 
@@ -247,6 +247,7 @@ Bunları ortam değişkeni olarak verin, örneğin `~/.claude/settings.json` iç
 | `COL_PREDICT` | `on` | `off` öngörü kapısını, defteri ve hatırlatmaları kapatır. |
 | `COL_SECRETS` | `on` | `off` anahtar taramasını kapatır. |
 | `COL_REFUTE` | `off` | `on`, sayılar içeren uzunca her cevabı arka planda bağımsız okuyucuya denetletir. `/col:refute` her durumda çalışır. |
+| `COL_REFUTE_WAKE` | boş | `all`, yalnız kararı değiştirebilecek itirazda değil, önemsiz olmayan her itirazda Claude'u uyandırır. |
 | `COL_REFUTE_MODEL` | `sonnet` | Arka plan denetiminde okuyucunun modeli. |
 | `COL_CLAUDE` | `PATH` üzerindeki `claude` | Arka plan denetiminin başlattığı `claude` komutu; oturumu açık olmalı. |
 | `COL_INQUIRY` | `on` | `off`, tutmayan bir düzeltmeden sonraki soruyu ve susturulan test notunu kapatır. |
@@ -268,9 +269,9 @@ Bağımsız okuyucu, cevabı ve baktığı satırları her oturum gibi sizin Cla
 - `gate.jsonl`: reddedilen başlatmalar. Komut satırları anahtarlar maskelenerek yazılır.
 - `secrets.jsonl`: tür, dosya, satır ve parmak izi; anahtar asla.
 - `inquiry.jsonl`: sorulan her soru, susturulan her test ve kontrolün nasıl bittiği. Kontrolün aracını ve dosyalarını, düşen test satırlarının da en çok 200 karakterini tutar.
-- `refute.jsonl`: her arka plan denetimi: kaç iddia, hangi cümleler tutmadı (her biri en çok 240 karakter), kaç token.
+- `refute.jsonl`: her arka plan denetimi: kaç iddia, hangi cümleler tutmadı (her biri en çok 240 karakter), Claude uyandırıldı mı, kaç token.
 - `errors.log`.
-- `state/`: oturum başına küçük bir dosya, 30 gün sonra silinir.
+- `state/`: oturum başına küçük dosyalar, aralarında sonraki mesajınızı bekleyen itirazlar (bir hafta içinde söylenir ya da hiç söylenmez); 30 gün sonra silinir.
 
 COL'u kaldırmak için `/plugin uninstall col@living-runtime` çalıştırın, sonra `~/.claude/col` klasörünü silin.
 

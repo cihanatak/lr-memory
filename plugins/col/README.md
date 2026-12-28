@@ -14,7 +14,7 @@ COL brings the outside signal.
 
 **0. An independent reader for the answer you are about to rely on.** `/col:refute` gives Claude's last answer to a second model that has not seen the conversation, with one tool: a search over the conversation's own record up to that answer. Its aim is to refute. In 24 answers from the author's own work, 11 held a sentence that misleads and COL's mechanical check had flagged none of them; the reader's objections were right 31 times out of 36, and in 30 new answers, under stricter judges, 40 out of 56 (8 of the 9 it said would change a decision). Corrected with them, the same 16 answers went from 16 misleading sentences to 7, read blind, and from 3 that change a decision to 0. [How it was measured, and its limits](../../bench/refute/README.md).
 
-With `COL_REFUTE=on` it runs by itself in the background, after each answer of 60 words and four numbers or more. An objection counts only when the row it cites is in the record and holds the words it quotes; then it wakes Claude, which checks it and writes you a short correction. It starts `claude -p` with your own login and spends your tokens, so it is off until you turn it on.
+With `COL_REFUTE=on` it runs by itself in the background, after each answer of 60 words and four numbers or more. An objection counts only when the row it cites is in the record and holds the words it quotes. One that would change a decision wakes Claude, which checks it and writes you a short correction. One that only misleads does not interrupt: Claude gets it with your next message and, if it is right, adds the correction to that reply. On 30 answers of the author's, waking for every objection would have interrupted 25 times; this rule 7 times, each time with at least one objection that the judges upheld. It starts `claude -p` with your own login and spends your tokens, so it is off until you turn it on.
 
 The rest needs no model:
 
@@ -245,6 +245,7 @@ Set these as environment variables, for example under `"env"` in `~/.claude/sett
 | `COL_PREDICT` | `on` | `off` turns off the prediction gate, the ledger and the reminders. |
 | `COL_SECRETS` | `on` | `off` turns off the key scan. |
 | `COL_REFUTE` | `off` | `on` has the independent reader check each longer answer with numbers, in the background. `/col:refute` works either way. |
+| `COL_REFUTE_WAKE` | unset | `all` wakes Claude for every objection that is not minor, not only for one that would change a decision. |
 | `COL_REFUTE_MODEL` | `sonnet` | The reader's model in the background check. |
 | `COL_CLAUDE` | `claude` on `PATH` | The `claude` command the background check starts; it must be signed in. |
 | `COL_INQUIRY` | `on` | `off` turns off the question after a fix that did not hold, and the note on a test made quiet. |
@@ -266,9 +267,9 @@ The independent reader sends the answer and the rows it looks up to the model, t
 - `gate.jsonl`: the refused launches. Command lines are logged with keys masked.
 - `secrets.jsonl`: kind, file, line and fingerprint, never a key.
 - `inquiry.jsonl`: each question asked, each test made quiet, and how the check ended. It keeps the check's tool and files and up to 200 characters of the failing test lines.
-- `refute.jsonl`: each background check: how many claims, which sentences did not hold (up to 240 characters each), the tokens.
+- `refute.jsonl`: each background check: how many claims, which sentences did not hold (up to 240 characters each), whether Claude was woken, the tokens.
 - `errors.log`.
-- `state/`: a small file per session, deleted after 30 days.
+- `state/`: small files per session, among them the objections that wait for your next message (told within a week or not at all); deleted after 30 days.
 
 To remove COL, run `/plugin uninstall col@living-runtime`, then delete `~/.claude/col`.
 

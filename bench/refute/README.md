@@ -70,6 +70,16 @@ had written sorted by size first.
 It passed by one objection, and it is lower than round 1. Eight of the 25 answers it would have spoken on held nothing that
 mattered.
 
+So from COL 0.5.0 the background check wakes the conversation only for an objection that would change a decision. The others
+wait for the user's next message. The same 30 answers, replayed under the new rule: 7 wakes instead of 25, each with at least
+one upheld objection (19 of the 22 told in them), 18 answers whose objections wait, 5 with none. The rule was written after
+seeing this sample, so the 7 is a description, not a test of the rule.
+
+The path was also run in the real Claude Code (2.1.235) with a stand-in for the model, which shows that the messages arrive,
+not how well a model corrects itself. Five situations: the conversation was idle; Claude was at work; the user stopped that
+work and went on; the user typed ahead; the objection waited for the next message. In each it was told exactly once, and the
+correction was not read again.
+
 ## What this does and does not show
 
 - It is small: 16 pairs. The count fell in 8, rose in 2 and stayed in 6 (two-sided sign test, p = 0.11).

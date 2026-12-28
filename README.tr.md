@@ -45,7 +45,7 @@ Konuşmayı görmemiş ikinci bir model cevabı alır; elinde tek araç vardır,
 
 Yazarın kendi işinden seçilen 24 cevabın 11'inde yanıltan, 3'ünde kararı değiştiren bir cümle vardı. Okuyucunun itirazları 36'da 31 kez, 30 yeni cevapta daha sıkı hakemlerle 56'da 40 kez haklı çıktı. [Nasıl ölçüldü](bench/refute/README.md).
 
-`COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır; yalnız bir şey tutmadığında haberiniz olur. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
+`COL_REFUTE=on` yaparsanız sayılar içeren uzunca her cevaptan sonra arka planda kendiliğinden çalışır. Yalnız kararınızı değiştirebilecek bir yanlışta araya girer; daha küçüğü sonraki mesajınızı bekler ve Claude cevabının sonuna kısa bir düzeltme ekler. Modeli sizin girişinizle çağırır, bu yüzden siz isteyene kadar kapalıdır.
 
 COL ayrıca modelsiz ve tokensiz şunlara bakar: cevabın andığı commit var olmalı, dosya diskte olmalı, test sayısı gerçek test çıktısında geçmeli, geçiyor denen testler son kod değişikliğinden sonra koşmuş olmalı, değişen arayüze bakılmış olmalı (ya da cevap bakılmadığını söylemeli), hiçbir commit ya da push anahtar taşımamalı. [plugins/col](plugins/col/README.tr.md)
 
