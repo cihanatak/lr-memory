@@ -20,8 +20,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from col import common
 from col.text import t
@@ -34,11 +35,12 @@ KIND = {"öngörü": "prediction", "beklenti": "prediction", "prediction": "pred
 _WORD = "|".join(KIND)
 # a marker opens a line ("**Prediction [t1]:** ..."), or, carrying a [key], sits anywhere in it ("The run is done.
 # Result [t1]: 41"); an unkeyed one inside a sentence is prose
-MARK = re.compile(rf"^[\W_]*(?P<w1>{_WORD})\**\s*(?:\[(?P<k1>[^\]\n]{{1,24}})\])?\s*\**\s*:\s*\**"
+MARK = re.compile(rf"^(?:(?!\n)[\W_])*(?P<w1>{_WORD})\**\s*(?:\[(?P<k1>[^\]\n]{{1,24}})\])?\s*\**\s*:\s*\**"
                   rf"|(?<![\w`])(?P<w2>{_WORD})\s*\[(?P<k2>[^\]\n]{{1,24}})\]\s*:", re.I | re.M)
 IN_DESC = re.compile(r"(?:öngörü|beklenti|prediction|expected|expectation)\s*(?:\[([^\]]{1,24})\])?\s*:\s*(.+)",
                      re.I)
-RESULT = re.compile(r"\b(?:result|sonuç)\s*\[", re.I)
+# an older job's result, to the end of its sentence: "Result [t1]: 53.5 (prediction: 48-52). Push it"
+RESULT = re.compile(r"\b(?:result|sonuç)\s*\[[^\]\n]*\]\s*:(?:(?![.;!?]\s|\n).)*", re.I)
 REMIND_DAYS = 2  # an open prediction older than this is not brought back any more
 CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")  # "22:00"; "22.00" would swallow decimals like 1.25
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
@@ -80,6 +82,16 @@ ECHO = re.compile(r"\([^)]*(?:öngörü|tahmin|beklenti|predict|forecast|expecte
 
 
 def num(s: str, tr: bool = False) -> float:
+    """A written number as a value; of one nobody could mean ("0.5,0.7", "0.1,0.2,0.3") its first part, so that one odd
+    figure costs neither its line nor the gate."""
+    try:
+        return _num(s, tr)
+    except ValueError:
+        m = re.search(r"-?\d+(?:[.,]\d+)?", s)
+        return _num(m.group(0), tr) if m else 0.0
+
+
+def _num(s: str, tr: bool = False) -> float:
     """A written number as a value. With both marks the last one is the decimal mark ('1.234,5', '1,234.5'). One mark
     that repeats, or that every group after it follows with exactly three digits, groups thousands in the writer's
     convention: Turkish with dots ('51.713' is 51713), English with commas ('1,234' is 1234); otherwise it is the
@@ -231,28 +243,31 @@ def record_prediction(session: str, cwd: str, key: str, body: str, source: str, 
     mine = [r for r in ledger if r.get("type") == "prediction" and r.get("session") == session]
     waiting = {r.get("key") for r in open_predictions(session, ledger)}
     # a message that names an open prediction restates it ("I retried with `Prediction [check]: 41 passed`")
-    if any(r.get("text") == text for r in mine) or (source == "message" and (key or "").strip() in waiting):
+    named = (key or "").strip().lower()
+    same = [r for r in mine if r.get("text") == text and named in ("", str(r.get("base") or r.get("key")).lower())]
+    # a turn is read again and a refused command written again; the same job begun once more is a new prediction
+    if any(source == "message" or r.get("key") in waiting for r in same) or (
+            source == "message" and (key or "").strip() in waiting):
         return
-    key = (key or "").strip() or f"P{len(mine) + 1}"
+    key, base = (key or "").strip() or f"P{len(mine) + 1}", None
     if any(r.get("key") == key for r in mine):  # a reused key starts a new prediction
-        key = f"{key}-{len(mine) + 1}"
+        key, base = f"{key}-{len(mine) + 1}", key
     low, high = expectation(body, lang == "tr")
     rec = {"type": "prediction", "kind": kind, "session": session, "cwd": cwd, "key": key, "text": text,
-           "low": low, "high": high, "due": _due(body, datetime.now(timezone.utc)), "source": source, "lang": lang}
+           "low": low, "high": high, "due": _due(body, datetime.now(timezone.utc)), "source": source, "lang": lang, "ts": time.time()}
+    if base:
+        rec["base"] = base
     _append(rec)
     ledger.append(rec)
 
 
 def record_result(session: str, cwd: str, key: str, body: str, results, ledger: list, lang: str = "en",
-                  at: str = "") -> None:
-    """Closes the newest open prediction of that key, a reused one ("tests-2") included; `at` is when the result was
-    written, and a prediction made after that waits for its own."""
-    candidates = [p for p in open_predictions(session, ledger) if not at or str(p.get("at") or "") <= at]
+                  ts: float = 0) -> None:
+    candidates = open_predictions(session, ledger)
     if not candidates:
         return
     k = (key or "").strip().lower()
-    same = [p for p in candidates if k and re.fullmatch(re.escape(k) + r"(?:-\d+)?", str(p.get("key", "")).lower())]
-    target = same[-1] if same else None
+    target = _open_for(k, ts, candidates)
     if target is None and not k:  # an unkeyed result names its prediction by the words they share
         words = _words(body)
         best = max(candidates, key=lambda p: len(_words(p["text"]) & words))
@@ -265,7 +280,7 @@ def record_result(session: str, cwd: str, key: str, body: str, results, ledger: 
     seen = results() if callable(results) else results
     grounded = bool(written) and any(v in seen for v in {written, written.replace(",", "."), written.replace(".", ",")})
     rec = {"type": "result", "kind": target.get("kind", "prediction"), "session": session, "cwd": cwd,
-           "key": target["key"], "text": body.strip()[:300], "observed": first.get("observed"), "verdict": verdict,
+           "key": target["key"], "wrote": key, "text": body.strip()[:300], "observed": first.get("observed"), "verdict": verdict,
            "grounded": grounded, "expected": first.get("expected", [None, None]), "prediction": target["text"],
            "details": details}
     if verdict == "missed":
@@ -294,66 +309,95 @@ def marks(text: str) -> list:
     return out
 
 
-def _waiting(session: str) -> Path:
-    return common.DATA / "state" / f"results-{re.sub(r'[^0-9A-Za-z-]', '', session)}.jsonl"
+def _waiting(session: str) -> list:
+    """The files hold() left for this session, oldest first."""
+    name = re.sub(r"[^0-9A-Za-z-]", "", session)[:80]
+    return sorted((common.DATA / "state").glob(f"results-{name}.*.jsonl"))
 
 
 def hold(session: str, description) -> None:
     """The results and rival explanations a command's description carries, kept until the next Stop compares them. They
     belong there and not in the reply: in a month of real use 207 of 532 replies ended in "Result [key]" lines the reader
-    could make nothing of. Taken when the command starts, so that a subagent's result and one in a turn the user cuts
-    short count too. A result without a number ("still running") closes nothing; neither does one whose prediction
-    stands in the same description."""
+    could make nothing of. Taken
+    when the command starts, so that a subagent's result and one in a turn the user cuts short count too; each in a file
+    of its own, since two hooks may write at once. A result without a number ("still running") closes nothing; neither
+    does one whose prediction stands in the same description."""
     if not isinstance(description, str) or "[" not in description:
         return
     found = marks(description)
-    new = {str(key).lower() for kind, key, _ in found if kind == "prediction"}
-    out = [{"at": common.now(), "kind": kind, "key": key, "body": body[:300]} for kind, key, body in found
-           if key and kind != "prediction" and re.search(r"\d", body) and str(key).lower() not in new]
+    new = {str(key).lower() for word, key, _ in found if word in ("prediction",)}
+    out = [{"at": common.now(), "ts": time.time(), "word": word, "key": key, "body": body[:300]} for word, key, body in found
+           if key and word in ("result", "hypothesis") and re.search(r"\d", body) and str(key).lower() not in new]
     if out:
-        _waiting(session).parent.mkdir(parents=True, exist_ok=True)
-        with open(_waiting(session), "a", encoding="utf-8") as f:
-            f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out))
+        name = re.sub(r"[^0-9A-Za-z-]", "", session)[:80]
+        file = common.DATA / "state" / f"results-{name}.{time.time_ns()}-{uuid.uuid4().hex[:8]}.jsonl"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out), encoding="utf-8", errors="replace")
 
 
-def held(session: str) -> list:
-    """What hold() kept, once: the file is moved away before it is read."""
-    f = _waiting(session)
-    mine = f.with_suffix(f".{os.getpid()}")
-    try:
-        os.replace(f, mine)
-        lines = mine.read_text(encoding="utf-8").splitlines()
-        mine.unlink()
-    except OSError:
-        return []
-    out = {}
-    for line in lines:
+def held(session: str) -> tuple:
+    """(what hold() kept, the files it stands in): the files go once the rows are in the ledger, so that a Stop that dies
+    in between loses nothing. A command that was refused and written again counts once."""
+    out, files = {}, _waiting(session)
+    for f in files:
         try:
-            r = json.loads(line)
-        except ValueError:  # cut short while it was written
+            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
             continue
-        out.setdefault((r["key"], r["body"]), r)  # a refused command is written again with the same description
-    return list(out.values())
+        for line in lines:
+            try:
+                r = json.loads(line)
+                out.setdefault((r["word"], str(r["key"]).lower(), r["body"].strip().rstrip(".;,) ")), r)
+            except (ValueError, KeyError, TypeError, AttributeError):  # cut short while it was written
+                continue
+    return list(out.values()), files
+
+
+def _drop(files: list) -> None:
+    for f in files:
+        try:
+            f.unlink()
+        except OSError:  # held by a scanner: its rows are in the ledger and will be known there
+            pass
+
+
+def _open_for(key: str, ts, candidates: list):
+    """The newest open prediction of that key, a reused one ("tests-2", whose base is "tests") included. `ts` is when a
+    command wrote the result: a prediction another command made after that waits for its own."""
+    k = str(key or "").strip().lower()
+    same = [p for p in candidates if k and k in (str(p.get("key", "")).lower(), str(p.get("base") or "").lower())
+            and not (ts and p.get("ts") and p.get("source") == "command" and p["ts"] > ts)]
+    return same[-1] if same else None
 
 
 def update(session: str, cwd: str, texts: list, results, lang: str = "en") -> None:
     """Record the results the commands carried, then the predictions and the results written in this turn's messages. A
     turn is read again at every stop, so what is already in the ledger is skipped."""
-    found, kept = marks("\n".join(x for x in texts if x)), held(session)
-    if not found and not kept:
+    found = marks("\n".join(x for x in texts if x))
+    kept, files = held(session)
+    if not found and not files:
         return
     ledger = rows()
-    for r in kept:
-        if r["kind"] == "result":
-            record_result(session, cwd, r["key"], r["body"], results, ledger, lang, r["at"])
-        else:
-            record_prediction(session, cwd, r["key"], r["body"], "command", ledger, r["kind"], lang)
+
+    def each(record, *args):  # one line that cannot be read loses only itself
+        try:
+            record(*args)
+        except Exception as e:
+            common.log_error(e)
+
     for kind, key, body in found:
         if kind != "result" and re.search(r"\d", body):
-            record_prediction(session, cwd, key, body, "message", ledger, kind, lang)
+            each(record_prediction, session, cwd, key, body, "message", ledger, kind, lang)
     # rival hypotheses share one observed value, so a repeat is the same key with the same text, not the text alone
-    seen = {(str(r.get("key")).lower(), r.get("text")) for r in ledger
+    seen = {(str(r.get("wrote") or r.get("key")).lower(), r.get("text")) for r in ledger
             if r.get("type") == "result" and r.get("session") == session}
+    for r in kept:  # after the message's predictions: a hypothesis may stand there and its result in a command
+        if r["word"] != "result":
+            each(record_prediction, session, cwd, r["key"], r["body"], "command", ledger, r["word"], lang)
+        elif (str(r["key"]).lower(), r["body"].strip()[:300]) not in seen:
+            seen.add((str(r["key"]).lower(), r["body"].strip()[:300]))
+            each(record_result, session, cwd, r["key"], r["body"], results, ledger, lang, r.get("ts") or 0)
+    _drop(files)
     for kind, key, body in found:
         k, text = (key or "").strip().lower(), body.strip()[:300]
         # a plain "Result:" heading is not a result: it needs a number or a key that names the prediction
@@ -362,7 +406,7 @@ def update(session: str, cwd: str, texts: list, results, lang: str = "en") -> No
         if (k, text) in seen or (not k and any(x == text for _, x in seen)):
             continue
         seen.add((k, text))
-        record_result(session, cwd, key, body, results, ledger, lang)
+        each(record_result, session, cwd, key, body, results, ledger, lang)
 
 
 def _code_only(cmd: str) -> str:
@@ -380,13 +424,16 @@ def gate(session: str, cwd: str, tool: str, inp: dict, lang: str = "en"):
     if tool not in ("Bash", "PowerShell"):
         return None
     cmd, said = str(inp.get("command", "")), str(inp.get("description", ""))
-    hold(session, said)
+    try:
+        hold(session, said)
+    except OSError as e:  # a result that cannot be kept must not open the gate
+        common.log_error(e)
     final = IRREVERSIBLE.search(_code_only(cmd))
     if not final and (not inp.get("run_in_background") or NOT_A_JOB.search(cmd)):
         return None
     wrote = [(key, body) for kind, key, body in marks(said) if kind == "prediction" and re.search(r"\d", body)]
     if not wrote:  # one without a [key] inside a sentence; an older job's result beside it is no prediction
-        m = IN_DESC.search(RESULT.split(said, maxsplit=1)[0])
+        m = IN_DESC.search(RESULT.sub(" ", said))
         wrote = [(m.group(1), m.group(2))] if m and re.search(r"\d", m.group(2)) else []
     if wrote:
         ledger = rows()
@@ -409,7 +456,9 @@ def reminder(session: str, state: dict, lang: str = "en") -> str:
     told = state.get("reminded")
     told = told if isinstance(told, dict) else {k: ["", 2] for k in told or []}  # a list is from before 0.5.1
     again = common.iso(now - timedelta(hours=6))
+    known = {str(r["key"]).lower() for r in held(session)[0] if r["word"] == "result"}  # its result waits for the next Stop
     late = [p for p in open_predictions(session) if told.get(p.get("key"), ["", 0])[1] < 2
+            and not known & {str(p.get("key")).lower(), str(p.get("base") or "").lower()}
             and told.get(p.get("key"), ["", 0])[0] < again
             and (p.get("due") or p.get("at", "")) >= fresh
             and ((p.get("due") or "9") <= common.iso(now) or (not p.get("due") and p.get("at", "") <= cutoff))]

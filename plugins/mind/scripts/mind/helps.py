@@ -13,6 +13,8 @@ from . import collect as c
 KEPT = 300  # rows of each part whose text is on the page, newest first; the counts take every row
 RECALL = ("hatirla", "recall", "lr-memory:recall")
 SOURCE = re.compile(r"[0-9a-f]{8}:\d+|\bmemory:\S")  # an answer that found something names the row it read
+NOT_FOUND = re.compile(r"\W*(?:not in the record|no record|nothing (?:in|on) record|(?:kayıtta|kayıtlarda)\b[^.\n]{0,60}"
+                       r"\b(?:bulamadım|bulunamadı|bulunmuyor|yok)\b|bulamadım|bulunamadı)", re.I)  # said first when it found nothing
 RIGHT = ("doğru", "right")
 SCREEN, INTENT = ("ekran", "screen"), ("niyet", "intent")
 MINOR = ("önemsiz", "minor")
@@ -36,7 +38,7 @@ def answered(result: str) -> str | None:
     if "forked" not in head or not sep:
         return None
     body = re.sub(r"^NOTE: the agent [^\n]*\n", "", body.strip()).strip()
-    return body if SOURCE.search(body) else None
+    return body if SOURCE.search(body) and not NOT_FOUND.match(body.lstrip("*# ")) else None
 
 
 def rows(kept: dict, name: str) -> list:
@@ -84,8 +86,9 @@ def _wrote(a: dict) -> str:
 
 def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None) -> dict:
     """{"events": rows with their text, newest first, KEPT of each part; "ticks": [time, part, kind, how many] of every
-    row; "read": when the independent reader read an answer; "trend": corrections per week}"""
-    events, reads, trend = [], [], {}
+    row; "read": when the independent reader read an answer; "asks": when a repeated
+    failure made scnc ask for another cause; "trend": corrections per week}"""
+    events, reads, trend, asks = [], [], {}, []
 
     def add(ep, part, kind, text="", more="", source="", n=1):
         if ep is not None and (cut is None or ep < cut):
@@ -175,6 +178,12 @@ def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None
         for ep, r in rows(kept, "predictions"):
             if r.get("type") in c.RESULT_TYPE and r.get("kind") in ("hipotez", "hypothesis") and r.get("verdict") in c.MISSED:
                 add(ep, "scnc", "ruled_out", r.get("prediction") or r.get("key"), r.get("text"), src("predictions", r))
+        for ep, r in rows(kept, "inquiry"):  # COL's reflex: a fix that did not hold, the question, the check that passed
+            if r.get("event") == "passed" and r.get("nudged"):
+                add(ep, "scnc", "solved", r.get("check"), "", src("inquiry", r))
+        # when it asked for another cause; what came of that is not known here, so these are counted and not listed
+        asks.extend(c.iso(ep) for ep, r in rows(kept, "scnc_cue") if "again" not in r and (cut is None or ep < cut))
+        asks.extend(c.iso(ep) for ep, r in rows(kept, "inquiry") if r.get("event") == "nudge" and (cut is None or ep < cut))
 
     broken = []
     for part in (remembered, nightly, promises, scheduled, reader, checks, lengths, causes):
@@ -188,7 +197,7 @@ def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None
         room[e["part"]] = room.get(e["part"], 0) + 1
         if room[e["part"]] <= KEPT:
             shown.append(e)
-    return {"events": shown, "ticks": [[e["at"], e["part"], e["kind"], e["n"], e["source"]] for e in events], "read": reads,
+    return {"events": shown, "ticks": [[e["at"], e["part"], e["kind"], e["n"], e["source"]] for e in events], "read": reads, "asks": asks,
             "trend": [{"week": w, "messages": m, "corrections": k, "nights": n} for w, (m, k, n) in sorted(trend.items())],
             "broken": broken}
 

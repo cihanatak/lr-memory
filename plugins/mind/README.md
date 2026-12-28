@@ -9,7 +9,7 @@ One local page for the Living Runtime layer on Claude Code: LR Memory (memory), 
 - **What it did for you** in the last 7 days, 30 days, or since the start, one line per event with its text and the file it came from:
   - LR Memory: an answer found in the past, a rule or a fact written down from your words, a lesson written down after an event.
   - COL: a sentence its reader objected to (in the author's test 40 of 56 such objections were right), a claim without evidence that was stopped and turned out to be one, a screen nobody had looked at, a key kept out of a commit.
-  - scnc: a cause an experiment ruled out.
+  - scnc: a cause an experiment ruled out, and a check that passed after COL had asked for another cause because a fix did not hold. How often it asked stands below, as a count.
   - Your own hooks, when they write these logs into a `data` folder, as the author's do: `promises` (brought back on the day or late), `resume` (work restarted after a usage limit), `ended` (scheduled runs that were not needed), `guard`, `brevity`, `language`.
 - **Whether a difference was measured**, with and without each part. These are the author's tests, labelled as such, the one that showed no difference included.
 - **How often you corrected the assistant** per 100 messages, week by week, when nightly reports count `messages` and `corrections`. The author's do; LR Memory's do not, and the chart is then left out.

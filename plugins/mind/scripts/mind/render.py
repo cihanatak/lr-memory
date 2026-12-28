@@ -17,6 +17,7 @@ TEXT = {
         "in0": "bugüne kadar", "role_LR": "Hatırlar", "role_COL": "Yanlışı arar", "role_scnc": "Sebebi deneyle bulur",
         "nothing": "Bu dönemde kaydı yok.", "reader0": "Bağımsız okuyucu henüz hiç cevap okumadı.",
         "hidden": "Kör pencere açık: bu tarihten sonrası gizli:", "days": "gün geç", "newest1": "Metni sayfada olan en yeni",
+        "asksN": "Aynı hata yinelenince başka sebep aramasını istedi:", "broken": "Okunamayan bölüm:",
         "readerN": "Bağımsız okuyucunun bu dönemde okuduğu cevap:", "effects": "Fark ölçüldü mü?",
         "effects_note": "Bunlar eklentilerin yazarının kendi kaydında ve işlerinde yaptığı sınamalar.",
         "less": "az olan iyi", "of": "üzerinden", "yes": "fark var", "small": "fark var, örnek küçük", "no": "fark gösterilemedi",
@@ -64,6 +65,7 @@ TEXT = {
         "hidden": "The blind window is open; hidden from this day on:", "days": "days late",
         "newest1": "Rows whose text is on the page, the newest",
         "reader0": "The independent reader has not read an answer yet.", "readerN": "Answers the independent reader read in this period:",
+        "asksN": "Asked for another cause when a failure came back:", "broken": "A part that could not be read:",
         "effects": "Was a difference measured?",
         "effects_note": "These are tests the author of the plugins ran on their own record and work.",
         "less": "less is better", "of": "of", "yes": "a difference", "small": "a difference, small sample", "no": "no difference shown",
@@ -162,6 +164,8 @@ KINDS = {
     "key": ("Gizli anahtarı commit'ten önce durdurdu", "Stopped a secret key before the commit"),
     "short": ("Uzun cevabı kısalttırdı (sözcük)", "Had a long answer shortened (words)"),
     "language": ("Başka dile kayan cevabı geri çevirdi", "Sent back an answer in the wrong language"),
+    "solved": ("Düzeltme tutmayınca başka sebep sordu, sonra düzeldi", "Asked for another cause when a fix did not hold; it "
+                                                                       "passed after"),
     "ruled_out": ("Yanlış sebebi deneyle eledi", "Ruled out a wrong cause by experiment"),
 }
 
@@ -589,6 +593,8 @@ if(ks.length)h+='<ul>'+ks.map(function(k){return '<li title="'+esc(t("src1")+": 
 else h+='<p>'+esc(t("nothing"))+'</p>';
 if(p==="COL"&&!hid){var m=DATA.metrics.reader_looks,rd=DATA.helps.read,s=since();if(m&&m.status!=="missing")h+='<p>'+(rd.length?
 esc(t("readerN"))+" "+num(rd.filter(function(a){return !s||a>s;}).length):esc(t("reader0")))+'</p>';}
+if(p==="scnc"&&!hid){var q=since(),na=DATA.helps.asks.filter(function(a){return !q||a>q;}).length;
+if(na)h+='<p>'+esc(t("asksN"))+" "+num(na)+" "+esc(t("times"))+'</p>';}
 if(hid)h+='<p>'+esc(t("hidden"))+" "+when(DATA.blind.from,true)+'</p>';
 return h+'</div>';}).join("");}
 function effects(){return '<h2 class="q">'+esc(t("effects"))+'</h2><p class="lead1">'+esc(t("effects_note"))+'</p><div class="effs">'+
@@ -633,7 +639,8 @@ var m=DATA.metrics,hb=m.heartbeat,o=tally(),h='<header class="top"><div><div cla
 esc(t("lang"))+'</button></div></header>';
 if(DATA.blind&&DATA.blind.active)h+='<div class="band" role="note"><b>'+t("blind")+'</b>'+(L(DATA.blind.note)?": "+esc(L(DATA.blind.note)):".")+
 ' '+t("blind_opens")+': <b>'+when(DATA.blind.until,true)+'</b>.</div>';
-h+='<div class="first"><div>'+hubs(o)+'</div><div>'+parts(o)+'</div></div>'+effects()+trend()+feed()+notyet();
+h+='<div class="first"><div>'+hubs(o)+'</div><div>'+parts(o)+'</div></div>'+(DATA.helps.broken.length?'<p class="small">'+
+esc(t("broken"))+" "+DATA.helps.broken.map(esc).join("; ")+'</p>':"")+effects()+trend()+feed()+notyet();
 h+='<details class="deep"'+(DEEP?" open":"")+'><summary>'+esc(t("everything"))+'</summary><div class="meta" style="margin:.8rem 0"><span>'+
 t("generated")+': <b>'+when(DATA.generated)+'</b></span><span>'+t("heartbeat")+': <b>'+(hb&&hb.status==="ok"?
 num(hb.value)+" "+t("min_ago"):t("missing"))+'</b></span>';

@@ -25,9 +25,10 @@ EFFECTS = [
      "evidence": "bench/refute"},
     {"part": "scnc", "better": "up", "without": None, "with": None, "of": None, "on": "2026-12-29", "shown": False,
      "title": {"tr": "Yanlış sebebi baştan yakalama", "en": "Catching a wrong cause early"},
-     "note": {"tr": "27 eski teşhiste sınandı: okuyucu ötekilere de yanlış çıkanlar kadar itiraz etti, yani ayıramadı. Bu yüzden "
-                    "kurulmadı; scnc yalnız çağrılınca çalışır",
+     "note": {"tr": "27 eski teşhiste sınandı: okuyucu ötekilere de yanlış çıkanlar kadar itiraz etti, yani ayıramadı. Bu "
+                    "yüzden kurulmadı. scnc, hata ikinci kez gelince başka sebep sormayı sürdürüyor; bunun farkı ölçülemedi",
               "en": "Tried on 27 past diagnoses: the reader objected to the others as often as to the ones later proved wrong, so it "
-                    "could not tell them apart. It was not built in; scnc runs only when called"},
+                    "could not tell them apart. It was not built in. scnc still asks for another cause when a failure comes "
+                    "back; no difference from that has been shown"},
      "evidence": "bench/recall"},
 ]

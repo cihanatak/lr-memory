@@ -431,7 +431,7 @@ def _part(text: str, words: str, width: int = OPENED) -> str:
     if len(text) <= width:
         return text
     pats, folded = [_pattern(w) for w in _words(_terms(words))], fold(text)
-    at = sorted((m.start(), i) for i, p in enumerate(pats) for m in p.finditer(folded))[:2000]
+    at = sorted((m.start(), i) for i, p in enumerate(pats) for m in p.finditer(folded))
     if not at:
         return text[:width * 2 // 3].rstrip() + "\n[…]\n" + text[-(width // 3):].lstrip()
     best, start, left, inside = 0, 0, 0, {}
@@ -464,11 +464,16 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
     paths = sorted(common.PROJECTS.glob(f"*/{session}*.jsonl")) if ok else []
     if not paths:
         return lab["missing"]
-    want, entries = int(line), []
+    want, entries, agents = int(line), [], set()
     with open(paths[0], "rb") as f:
         for n, raw in enumerate(f, 1):
             if n > want + around:
                 break
+            if n < want and (b'"Agent"' in raw or b'"Task"' in raw) and len(raw) <= MAX_LINE:  # any other tool's output stays out
+                try:
+                    agents |= {b.get("id") for b in common.blocks(json.loads(raw)) if b.get("name") in ("Agent", "Task")}
+                except (ValueError, AttributeError):
+                    pass
             if n < want - around or len(raw) > MAX_LINE:
                 continue
             try:
@@ -478,7 +483,8 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
             if not isinstance(row, dict) or row.get("isSidechain"):
                 continue
             when, near, lines = common.local(str(row.get("timestamp", ""))), abs(n - want) <= 6, []
-            cut = (lambda t: _part(t, words)) if n == want else (lambda t: t.strip()[:1200])
+            # masked before it is cut: half a key matches no pattern
+            cut = (lambda t: _part(keys.mask(t), words)) if n == want else (lambda t: keys.mask(t).strip()[:1200])
             said = common.user_text(row)
             if said:
                 lines.append(f"[{lab['prompt'] if common.scripted(row) else lab['user']} {when}] {cut(said)}")
@@ -487,14 +493,14 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
                 if b.get("type") == "text" and row.get("type") == "assistant" and b.get("text", "").strip():
                     lines.append(f"[{lab['assistant']} {when}] {cut(b['text'])}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Bash", "PowerShell"):
-                    lines.append(f"[{lab['command']}] {inp.get('description') or str(inp.get('command', ''))[:160]}")
+                    lines.append(f"[{lab['command']}] {keys.mask(str(inp.get('description') or inp.get('command') or ''))[:160]}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    lines.append(f"[{lab['file']}] {inp.get('file_path') or inp.get('notebook_path', '')}")
+                    lines.append(f"[{lab['file']}] {keys.mask(str(inp.get('file_path') or inp.get('notebook_path', '')))}")
             if n == want and not lines:
-                found = _docs(row, _fresh()) or [("report", common.result_text(b)) for b in common.blocks(row)
-                                                 if b.get("type") == "tool_result"]  # an agent's report, by its row
+                found = [("report", common.result_text(b)) for b in common.blocks(row) if b.get("type") == "tool_result"
+                         and b.get("tool_use_id") in agents] or _docs(row, _fresh())  # an agent's report, by its call
                 lines = [f"[{kind} {when}] {cut(text)}" for kind, text in found]
-            entries += [(abs(n - want), n, f"{'>>' if n == want else '  '} {keys.mask(x)}") for x in lines]
+            entries += [(abs(n - want), n, f"{'>>' if n == want else '  '} {x}") for x in lines]
     keep, used = set(), 0
     for dist, n, x in sorted(entries, key=lambda e: e[0]):
         if used + len(x) > budget:

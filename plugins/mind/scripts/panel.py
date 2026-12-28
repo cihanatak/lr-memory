@@ -102,7 +102,11 @@ def main(argv: list | None = None) -> int:
     part = out.with_name(out.name + ".part")  # the page there is now stays until the new one is whole
     with open(part, "w", encoding="utf-8", errors="replace", newline="\n") as f:
         f.write(render.page(data, lang))
-    os.replace(part, out)
+    try:
+        os.replace(part, out)
+    except OSError:  # read-only, or another program has it open
+        say(f"{out} cannot be replaced; the new page is {part}")
+        return 1
     say(str(out))
     if a.open:
         webbrowser.open(out.resolve().as_uri())

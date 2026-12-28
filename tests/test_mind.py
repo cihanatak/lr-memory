@@ -235,6 +235,9 @@ def test_the_page_opens_with_what_really_happened(lay):
         log("outcomes", {"session": "s", "kind": kind, "label": "right", "what": f"a {kind} nobody made"})
     log("outcomes", {"session": "s", "kind": "tests", "label": "unclear", "what": "nobody knows"})
     log("outcomes", {"session": "s", "kind": "screen", "label": "right", "what": "page.html"})
+    log("inquiry", {"session": "s", "event": "nudge", "check": "pytest"})
+    log("inquiry", {"session": "s", "event": "passed", "check": "pytest", "nudged": True})
+    log("inquiry", {"session": "s", "event": "passed", "check": "ruff", "nudged": False})
     log("predictions", {"type": "result", "kind": "hypothesis", "session": "s", "key": "h", "prediction": "the cache", "text": "41",
                         "verdict": "missed"})
     for task, why in (("a", "nothing to wake"), ("daily", "ran already"), ("daily", "ran already")):
@@ -265,7 +268,8 @@ def test_the_page_opens_with_what_really_happened(lay):
         ("LR", "said", "Short answers", 1), ("LR", "added", "Short answers, still", 1), ("LR", "fact", "The printer is ASCII only", 1),
         ("LR", "lesson", "Look before you leap", 1), ("LR", "idle", "daily", 2), ("LR", "promise", "I will look today", 1),
         ("LR", "late", "", 1), ("COL", "sentence", "12 tests pass", 1), *claims, ("COL", "screen", "page.html", 1),
-        ("COL", "guard", "x", 1), ("COL", "key", "aws", 1), ("COL", "short", "321 → 270", 1), ("scnc", "ruled_out", "the cache", 1)])
+        ("COL", "guard", "x", 1), ("COL", "key", "aws", 1), ("COL", "short", "321 → 270", 1), ("scnc", "ruled_out", "the cache", 1), ("scnc", "solved", "pytest", 1)])
+    assert len(d["helps"]["asks"]) == 2  # the nudge, and write_logs' scnc_cue row without "again"
     assert all(e["source"] and e["at"] for e in d["helps"]["events"]) and d["helps"]["broken"] == []
     assert len(d["helps"]["ticks"]) == len(got) and sum(t[3] for t in d["helps"]["ticks"]) == len(got) + 1
     assert len(d["helps"]["read"]) == 2
@@ -315,11 +319,25 @@ def test_a_recall_is_an_event_only_when_a_reader_brought_an_answer(tmp_path):
             back(1, head + "NOTE: the agent 'x' that this skill names is not loaded.\nPort 8080, 3 Oct 12:00 (ab12cd34:7)."),
             call(2, "What about the logo?"), back(2, head + "Kayıtta bu konuda bir karar bulunmuyor."),
             call(3, "old way"), back(3, "Launching skill: recall"),
-            call(4, "And the font?"), back(4, head + "API Error: 529 overloaded")]
+            call(4, "And the font?"), back(4, head + "API Error: 529 overloaded"),
+            call(5, "The tax?"), back(5, head + "**Not in the record.** The closest row is 3f2a9c1e:5852.")]
     f = tmp_path / "s.jsonl"
     f.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     asked = collect.scan_transcript(f)["asked"]
     assert [(q, a) for _, q, a in asked] == [("Which port did we pick?", "Port 8080, 3 Oct 12:00 (ab12cd34:7).")]
+
+
+def test_a_page_that_cannot_be_replaced_is_left_as_it_was(tmp_path, monkeypatch, capsys):
+    import panel
+    out = tmp_path / "panel.html"
+    out.write_text("the old page", encoding="utf-8")
+    monkeypatch.setattr(panel, "build", lambda cfg, transcripts: collect.collect(collect.resolve({
+        "data": [str(tmp_path / "none")], "episodes": str(tmp_path), "sleep": str(tmp_path / "none"), "memory": [],
+        "transcripts": str(tmp_path / "none"), "mind": str(tmp_path / "mind")})))
+    monkeypatch.setattr(panel.os, "replace", lambda *a: (_ for _ in ()).throw(PermissionError("open elsewhere")))
+    assert panel.main(["--out", str(out), "--no-transcripts"]) == 1
+    assert out.read_text(encoding="utf-8") == "the old page" and "cannot be replaced" in capsys.readouterr().out
+    assert "<html" in (tmp_path / "panel.html.part").read_text(encoding="utf-8")
 
 
 def test_every_event_and_effect_has_its_words_in_both_languages():

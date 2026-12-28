@@ -9,7 +9,7 @@ Claude Code üstündeki Living Runtime katmanı için tek bir yerel sayfa: LR Me
 - **Sizin için ne yaptı**, son 7 günde, 30 günde ya da baştan beri; her olay bir satır, metni ve geldiği dosyayla:
   - LR Memory: geçmişten bulunan bir cevap, sözünüzden yazılan bir kural ya da bilgi, bir olaydan yazılan ders.
   - COL: okuyucusunun itiraz ettiği bir cümle (yazarın sınamasında 56 itirazın 40'ı haklıydı), kanıtsız olduğu anlaşılan ve durdurulan bir iddia, kimsenin bakmadığı bir ekran, commit'e girmeden durdurulan bir anahtar.
-  - scnc: bir deneyin elediği sebep.
+  - scnc: bir deneyin elediği sebep; düzeltme tutmayınca COL başka sebep sorduktan sonra geçen denetim. Kaç kez sorduğu altında sayı olarak durur.
   - Kendi kancalarınız, bir `data` klasörüne şu günlükleri yazıyorsa (yazarınkiler yazıyor): `promises` (gününde ya da geç hatırlatılan söz), `resume` (kullanım sınırından sonra yeniden başlatılan iş), `ended` (gereksiz görev koşuları), `guard`, `brevity`, `language`.
 - **Fark ölçüldü mü**, her parçayla ve onsuz. Bunlar yazarın sınamalarıdır ve öyle yazılır; fark göstermeyen de listededir.
 - **Asistanı ne sıklıkta düzelttiniz**, 100 mesajda, hafta hafta; gece raporları `messages` ve `corrections` sayıyorsa. Yazarınki sayar, LR Memory'ninki saymaz; o zaman grafik çıkmaz.

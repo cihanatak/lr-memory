@@ -185,16 +185,45 @@ def test_what_a_description_can_hold_beside_a_result(col_data, tmp_path):
     assert predict.marks("HİPOTEZ [h]: 90 hata")[0][0] == "hypothesis"
 
 
-def test_a_result_closes_the_newest_run_of_its_key_and_never_a_later_one(col_data, tmp_path):
-    ledger = []
-    for n, at in ((3, "2026-12-29T10:00:00Z"), (5, "2026-12-29T11:00:00Z")):
-        predict.record_prediction("s", "", "sim", f"{n} files", "command", ledger)
-        ledger[-1]["at"] = at
-    assert [r["key"] for r in ledger] == ["sim", "sim-2"]
-    predict.record_result("s", "", "sim", "3 files", "", ledger, "en", "2026-12-29T10:30:00Z")
-    assert ledger[-1]["key"] == "sim" and ledger[-1]["verdict"] == "held"  # written before the second run began
-    predict.record_result("s", "", "sim", "5 files", "", ledger, "en", "2026-12-29T11:30:00Z")
-    assert ledger[-1]["key"] == "sim-2" and ledger[-1]["verdict"] == "held"
+def test_a_result_finds_its_own_run_of_a_key(col_data, tmp_path):
+    """29 Dec, second review: each of these closed the wrong run, or lost the result."""
+    job = lambda text: bash(tmp_path, "python a.py", text, True)
+    note = lambda text: bash(tmp_path, "echo x", text)
+    done = lambda: [(r["key"], r["verdict"]) for r in logged(col_data, "predictions") if r["type"] == "result"]
+    projects = col_data.parent / "claude" / "projects"
+    assert job("One. Prediction [run]: 10 files") is None and job("Two. Prediction [run-2]: 20 files") is None
+    note("Result [run]: 10 files")
+    path = transcript(projects, [user("go"), say("Hypothesis [h1]: 40-45 ms")])
+    note("Result [h1]: 43 ms")  # the hypothesis stands in the message, its result in a command
+    stop(path, tmp_path)
+    assert done() == [("run", "held"), ("h1", "held")]
+    assert job("Prediction [t]: 5 files") is None
+    note("Result [t]: 5 files")  # written before the second run began
+    assert job("Prediction [t]: 6 files") is None
+    stop(path, tmp_path)
+    assert done()[2:] == [("t", "held")]
+    note("Result [t]: 99 files")
+    note("Result [t]: 99 files.")  # a refused command written again
+    stop(path, tmp_path)
+    assert done()[3:] == [("t-5", "missed")]
+    transcript(projects, [say("Result [t]: 99 files")], mode="a")
+    stop(path, tmp_path)
+    assert len(done()) == 4  # said again in the reply, it closes nothing more
+
+
+def test_no_odd_line_costs_the_others_or_opens_the_gate(col_data, tmp_path, monkeypatch):
+    assert bash(tmp_path, "python a.py", "Prediction [a]: 5 files", True) is None
+    bash(tmp_path, "echo x", "Result [z]: 0.1,0.2,0.3 Result [a]: 5 files")
+    (col_data / "state" / f"results-{SESSION}.1-cut.jsonl").write_bytes(b'{"word": "\xc4')
+    path = transcript(col_data.parent / "claude" / "projects", [user("go"), say("Done.")])
+    stop(path, tmp_path)
+    assert [r["key"] for r in logged(col_data, "predictions") if r["type"] == "result"] == ["a"]
+    assert not list((col_data / "state").glob("results-*"))
+    assert bash(tmp_path, "git push", "Push. Prediction [p]: lr 0.5,0.7") is None
+    assert "Prediction" in bash(tmp_path, "git push", "Push. Result [a]: 5 files (prediction: 4-6)")
+    assert bash(tmp_path, "git push", "Result [a]: 5 files. Prediction: pushes 3 commits") is None
+    monkeypatch.setattr(predict, "hold", lambda *a: (_ for _ in ()).throw(PermissionError("held")))
+    assert predict.gate("s", "", "Bash", {"command": "git push", "description": "x"}) is not None
 
 
 def test_a_due_prediction_comes_back_a_second_time_six_hours_later(col_data):
