@@ -45,7 +45,7 @@ Install just the plugins you need. For both memory and verification, run the fir
 | [COL](plugins/col/README.md) | Checks claims against tool output, including the latest test run | `/plugin install col@living-runtime` |
 | [Mind](plugins/mind/README.md) | Shows local activity and checks in one panel | `/plugin install mind@living-runtime` |
 
-**Restart Claude Code** to load the hooks. LR Memory's optional sleep feature and COL's optional `/col:refute` review use a model.
+**Restart Claude Code** to load the hooks. LR Memory's recall, its optional sleep feature and COL's optional `/col:refute` review use a model.
 
 **Requirements**
 

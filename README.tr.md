@@ -44,7 +44,7 @@ Claude Code içinde eklenti pazarını bir kez ekle.
 | [COL](plugins/col/README.tr.md) | Yanıtı son test sonuçları ve diğer araç çıktılarıyla karşılaştırır | `/plugin install col@living-runtime` |
 | [Mind](plugins/mind/README.tr.md) | Yerel etkinliği ve kontrolleri tek panelde gösterir | `/plugin install mind@living-runtime` |
 
-Kancaların yüklenmesi için **Claude Code'u yeniden başlat**. LR Memory'nin isteğe bağlı uyku özelliği ve COL'un isteğe bağlı `/col:refute` incelemesi model kullanır.
+Kancaların yüklenmesi için **Claude Code'u yeniden başlat**. LR Memory'nin hatırlaması, isteğe bağlı uyku özelliği ve COL'un isteğe bağlı `/col:refute` incelemesi model kullanır.
 
 **Gerekenler**
 
