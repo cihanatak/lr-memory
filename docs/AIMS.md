@@ -12,9 +12,9 @@ The [mind panel](../plugins/mind/README.md) shows these aims with live numbers f
 
 ## Where they stand
 
-As of 2026-12-27: **1** works · **5** partial · **4** fails · **2** unused · **1** unclear.
+As of 2026-12-29: **1** works · **5** partial · **4** fails · **2** unused · **1** unclear.
 
-The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Aim 8 was measured again in December 2026; the others carry the record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. The 28-day on/off experiment on real work ended on 5 Dec with 10 complete day pairs, too few to tell the arms apart (p = 0.35); an effect of that size would have needed months. The differences measured so far come from the benches in this repository.
+The author's own machine, the full private system (LR, COL, scnc) of which these plugins are a part. Aims 2 and 8 were measured again in December 2026; the others carry the record before 7 Nov 2026: 14 labelled nights, 471 operator messages, 74 corrections. The 28-day on/off experiment on real work ended on 5 Dec with 10 complete day pairs, too few to tell the arms apart (p = 0.35); an effect of that size would have needed months. The differences measured so far come from the benches in this repository.
 
 Not every aim holds yet, and this page says which. The measurements were made on the author's own record, with one reader; they are not a benchmark.
 
@@ -23,7 +23,7 @@ Not every aim holds yet, and this page says which. The measurements were made on
 | # | Aim | Status | Yardstick | Last measurement |
 | --- | --- | --- | --- | --- |
 | 1 | The conversation never closes; compaction loses nothing | ✕ fails | Share of old information still at hand after compaction | After one compaction Claude Code's own summary loses nothing either, so LR adds 0. After repeated compactions about 90% of the operator's old messages are carried by neither; the note adds about 2 points. |
-| 2 | What happened is kept word for word and found when needed | ◐ partial | Is the source among the top 3 results | 8 of 9 questions; with real messages as the query, 3 of 8 exact and 3 partial. |
+| 2 | What happened is kept word for word and found when needed | ◐ partial | Do the sources a search brings back hold the answer to a question about the past | 39 of 46 real questions with the separate reader, 25 with one-shot searches over the same record (two blind judges, p = 0.0005). |
 | 3 | Corrections and confirmed lessons become rules | ✓ works | How many corrections produced a rule | At least 24 of 74 corrections produced a rule or an addition to one (a lower bound; one reader). |
 | 4 | A rule comes back on its own at the moment it applies | ✕ fails | When a rule existed and the correction still came, had the rule been brought back | In 3 of the 57 corrections that had a rule beforehand, that rule's reminder had come in the previous 24 hours; 15 rules ever got a reminder. |
 | 5 | Consolidates at night and lets the useless fade | ◐ partial | Rules written and rules retired | 32 rules written in 16 nights; files went from 408 to 452 and never-opened ones from 210 to 242; nothing was retired. |

@@ -111,7 +111,8 @@ def write_logs():
     log("checks", {"session": "s", "calls": 1, "problems": ["no such commit"]})
     log("checks", {"session": "s", "calls": 3, "problems": []})
     log("guard", {"session": "s", "tool": "Write", "rule": "x"})
-    log("secrets", {"session": "s", "found": []})
+    log("secrets", {"session": "s", "found": [{"kind": "aws", "file": "a.py", "line": 3, "fp": "x"}]})
+    log("secrets", {"timeout": "diff --cached -U0"})  # nothing was stopped here
     log("cue", {"session": "s", "tool": "Bash", "rules": ["a", "b"]})
     log("cue", {"session": "s", "tool": "Bash", "rules": ["c"]})
     log("scnc_cue", {"session": "s", "command": "pytest"})
@@ -216,6 +217,139 @@ def test_the_independent_reader_counts_what_it_read_and_passed_on(lay):
         col_common.log("refute", {"session": "s", "told": told, "woke": told > 1})
     m = collect.collect(collect.resolve(cfg))["metrics"]
     assert (m["reader_looks"]["value"], m["reader_objections"]["value"]) == (3, 3)
+
+
+def test_the_page_opens_with_what_really_happened(lay):
+    """29 Dec: "it must show the user that LR, COL and scnc are of real use". One row per event, each from a log, and a
+    label that says no more than its row shows."""
+    tmp, cfg = lay
+    write_logs()
+    log = col_common.log
+    log("guard", {"session": "s", "tool": "Write", "rule": "live-probe"})  # the author's own try
+    log("refute", {"session": "s", "told": 2, "woke": True, "problems": [
+        {"kind": "wrong", "effect": "changes a decision", "quote": "12 tests pass", "correct": "2 tests pass"},
+        {"kind": "overstated", "effect": "minor", "quote": "x", "correct": "y"}]})
+    log("refute", {"session": "s", "told": 0, "problems": [{"effect": "wrong impression", "quote": "never told"}]})
+    log("refute", {"session": "s", "limited": "weekly limit"})  # no answer was read here
+    for kind in ("path", "commit", "tests", "stale-tests", "no-tools", "commit-claim"):  # what COL's claim check writes
+        log("outcomes", {"session": "s", "kind": kind, "label": "right", "what": f"a {kind} nobody made"})
+    log("outcomes", {"session": "s", "kind": "tests", "label": "unclear", "what": "nobody knows"})
+    log("outcomes", {"session": "s", "kind": "screen", "label": "right", "what": "page.html"})
+    log("inquiry", {"session": "s", "event": "nudge", "check": "pytest"})
+    log("inquiry", {"session": "s", "event": "passed", "check": "pytest", "nudged": True})
+    log("inquiry", {"session": "s", "event": "passed", "check": "ruff", "nudged": False})
+    log("predictions", {"type": "result", "kind": "hypothesis", "session": "s", "key": "h", "prediction": "the cache", "text": "41",
+                        "verdict": "missed"})
+    for task, why in (("a", "nothing to wake"), ("daily", "ran already"), ("daily", "ran already")):
+        log("ended", {"task": task, "why": why})
+    today = collect.day(time.time())
+    log("promises", {"event": "made", "session": "s", "due": today, "quote": "I will look today"})
+    log("promises", {"event": "delivered", "session": "s", "due": today})
+    log("promises", {"event": "delivered", "session": "s", "due": collect.day(time.time() - 2 * 86400)})
+    for words, held in ((321, True), (270, False), (400, True), (410, False), (500, True)):  # shorter, not shorter, unknown
+        log("brevity", {"session": "b", "words": words, "limit": 247, "held": held})
+    reports = tmp / "sleep" / "reports"
+    reports.mkdir()
+    (reports / "2026-10-27_0430.json").write_text(json.dumps({"at": "2026-10-27T01:30:00Z", "projects": [{"project": "proj", "applied": [
+        {"action": "add", "file": "short.md", "title": "Short answers", "basis": "directive"},
+        {"action": "update", "file": "short.md", "title": "Short answers, still", "basis": "directive"},
+        {"action": "add", "file": "printer.md", "title": "The printer is ASCII only", "basis": "fact"},
+        {"action": "update", "file": "rule-a.md", "title": "", "basis": "lesson"},
+        {"action": "retire", "file": "old.md", "title": "Old", "basis": "lesson"}]}]}), encoding="utf-8")
+    folders = [tmp / p / "memory" for p in ("other", "proj")]  # the same file name in two projects
+    for folder, words in zip(folders, ("Not this one", "Look before you leap")):
+        folder.mkdir(parents=True)
+        (folder / "rule-a.md").write_text(f'---\nname: a\ndescription: "{words}"\n---\nx\n', encoding="utf-8")
+    cfg = {**cfg, "probe_rules": ["live-probe"], "idle_skip": ["nothing to wake"], "memory": [str(f) for f in folders]}
+    d = collect.collect(collect.resolve(cfg))
+    got = sorted((e["part"], e["kind"], e["text"], e["n"]) for e in d["helps"]["events"])
+    claims = [("COL", "claim", f"a {k} nobody made", 1) for k in ("path", "commit", "tests", "stale-tests", "no-tools", "commit-claim")]
+    assert got == sorted([
+        ("LR", "said", "Short answers", 1), ("LR", "added", "Short answers, still", 1), ("LR", "fact", "The printer is ASCII only", 1),
+        ("LR", "lesson", "Look before you leap", 1), ("LR", "idle", "daily", 2), ("LR", "promise", "I will look today", 1),
+        ("LR", "late", "", 1), ("COL", "sentence", "12 tests pass", 1), *claims, ("COL", "screen", "page.html", 1),
+        ("COL", "guard", "x", 1), ("COL", "key", "aws", 1), ("COL", "short", "321 → 270", 1), ("scnc", "ruled_out", "the cache", 1), ("scnc", "solved", "pytest", 1)])
+    assert len(d["helps"]["asks"]) == 2  # the nudge, and write_logs' scnc_cue row without "again"
+    assert all(e["source"] and e["at"] for e in d["helps"]["events"]) and d["helps"]["broken"] == []
+    assert len(d["helps"]["ticks"]) == len(got) and sum(t[3] for t in d["helps"]["ticks"]) == len(got) + 1
+    assert len(d["helps"]["read"]) == 2
+    assert (d["metrics"]["guard_stopped"]["value"], d["metrics"]["secrets_stopped"]["value"]) == (1, 1)
+    assert d["helps"]["trend"] == []  # these reports do not count corrections, so nothing is drawn
+
+
+def test_one_part_cannot_push_another_off_the_page_and_an_odd_row_costs_only_its_log(lay, monkeypatch):
+    from mind import helps
+    tmp, cfg = lay
+    write_logs()
+    monkeypatch.setattr(helps, "KEPT", 3)
+    for n in range(8):
+        col_common.log("guard", {"session": "s", "rule": f"r{n}"})
+    col_common.log("promises", {"event": "delivered", "session": "s", "due": ["not", "a", "day"]})
+    col_common.log("brevity", {"session": ["no", "name"], "words": 300, "held": True})
+    col_common.log("refute", {"told": 1, "problems": 3})
+    col_common.log("secrets", {"found": True})
+    with open(tmp / "col" / "outcomes.jsonl", "a", encoding="utf-8") as f:  # as JSON escapes it
+        f.write(json.dumps({"at": "2026-12-29T10:00:00Z", "label": "right", "kind": "tests", "what": "half an emoji \ud83d"}) + "\n")
+    d = collect.collect(collect.resolve(cfg))["helps"]
+    assert len([e for e in d["events"] if e["part"] == "COL"]) == 3 and len([t for t in d["ticks"] if t[1] == "COL"]) == 11
+    assert [b.split(":")[0] for b in d["broken"]] == ["lengths"] and not [e for e in d["events"] if e["kind"] in ("promise", "late")]
+    render.page(collect.collect(collect.resolve(cfg))).encode("utf-8")  # nothing on the page that a file cannot hold
+
+
+def test_the_weekly_corrections_come_from_reports_that_count_them(lay):
+    tmp, cfg = lay
+    for day, said, fixed in (("2026-10-26", 40, 3), ("2026-10-27", 20, 2), ("2026-11-02", 10, 0)):
+        (tmp / "sleep" / f"{day}.json").write_text(json.dumps({"date": day, "messages": said, "corrections": [{}] * fixed}),
+                                                   encoding="utf-8")
+    d = collect.collect(collect.resolve(cfg))
+    assert d["helps"]["trend"] == [{"week": "2026-10-26", "messages": 60, "corrections": 5, "nights": 2},
+                                   {"week": "2026-11-02", "messages": 10, "corrections": 0, "nights": 1}]
+
+
+def test_a_recall_is_an_event_only_when_a_reader_brought_an_answer(tmp_path):
+    def call(i, args):
+        return {"type": "assistant", "timestamp": f"2026-12-29T10:0{i}:00Z", "message": {"id": f"m{i}", "content": [
+            {"type": "tool_use", "id": f"t{i}", "name": "Skill", "input": {"skill": "lr-memory:recall", "args": args}}]}}
+
+    def back(i, text):
+        return {"type": "user", "timestamp": f"2026-12-29T10:0{i}:30Z", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"t{i}", "content": [{"type": "text", "text": text}]}]}}
+    head = 'Skill "recall" completed (forked execution).\n\nResult:\n'
+    rows = [call(1, "Question: Which port did we pick? Project: shop."),
+            back(1, head + "NOTE: the agent 'x' that this skill names is not loaded.\nPort 8080, 3 Oct 12:00 (ab12cd34:7)."),
+            call(2, "What about the logo?"), back(2, head + "Kayıtta bu konuda bir karar bulunmuyor."),
+            call(3, "old way"), back(3, "Launching skill: recall"),
+            call(4, "And the font?"), back(4, head + "API Error: 529 overloaded"),
+            call(5, "The tax?"), back(5, head + "**Not in the record.** The closest row is 3f2a9c1e:5852.")]
+    f = tmp_path / "s.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    asked = collect.scan_transcript(f)["asked"]
+    assert [(q, a) for _, q, a in asked] == [("Which port did we pick?", "Port 8080, 3 Oct 12:00 (ab12cd34:7).")]
+
+
+def test_a_page_that_cannot_be_replaced_is_left_as_it_was(tmp_path, monkeypatch, capsys):
+    import panel
+    out = tmp_path / "panel.html"
+    out.write_text("the old page", encoding="utf-8")
+    monkeypatch.setattr(panel, "build", lambda cfg, transcripts: collect.collect(collect.resolve({
+        "data": [str(tmp_path / "none")], "episodes": str(tmp_path), "sleep": str(tmp_path / "none"), "memory": [],
+        "transcripts": str(tmp_path / "none"), "mind": str(tmp_path / "mind")})))
+    monkeypatch.setattr(panel.os, "replace", lambda *a: (_ for _ in ()).throw(PermissionError("open elsewhere")))
+    assert panel.main(["--out", str(out), "--no-transcripts"]) == 1
+    assert out.read_text(encoding="utf-8") == "the old page" and "cannot be replaced" in capsys.readouterr().out
+    assert "<html" in (tmp_path / "panel.html.part").read_text(encoding="utf-8")
+
+
+def test_every_event_and_effect_has_its_words_in_both_languages():
+    from mind.effects import EFFECTS
+    source = (ROOT / "plugins" / "mind" / "scripts" / "mind" / "helps.py").read_text(encoding="utf-8")
+    named = set(re.findall(r'"(\w+)"', source))
+    assert set(render.KINDS) <= named and set(re.findall(r'"(?:LR|COL|scnc)", "(\w+)"', source)) <= set(render.KINDS)
+    assert all(len(v) == 2 and all(v) for v in render.KINDS.values())
+    assert set(render.TEXT["tr"]) == set(render.TEXT["en"])
+    for e in EFFECTS:
+        fields = [e["title"], e["note"]] + ([e["base"], e["by"]] if e["without"] is not None else [])
+        assert all(x["tr"] and x["en"] for x in fields) and (ROOT / e["evidence"]).exists(), e["title"]["en"]
 
 
 def test_blind_window_leaves_no_trace(lay):

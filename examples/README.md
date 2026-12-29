@@ -32,11 +32,13 @@ Free shipping starts at 50. The tests check 49, 50 and 51. Changing `>=` to `>` 
 
 The script runs real Python tests, edits the file and feeds a synthetic conversation to the [COL Stop hook](../plugins/col/scripts/col/hooks.py). It checks the hook response and the audit log. **COL catches the stale report. The test rerun catches the bug.** The script performs the repair. No model generated the messages.
 
-### Verified with COL 0.5.0
+### Verified with COL 0.5.1
 
-On 29 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`f16952d`](https://github.com/cihanatak/lr-memory/commit/f16952deb69d501059274584aa262b0ecf7fb265). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
+On 29 December 2026, Python 3.12 and 3.13 reproduced [all three decisions](expected-output.txt) with [`41fa675`](https://github.com/cihanatak/lr-memory/commit/41fa67505fa543bf216593beff269620c60bf3e9). This scripted case checks whether a result is current. It cannot estimate how often agents make the mistake.
 
-On 28 December 2026, the [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52380301722) passed **389 tests in each of six configurations** across Linux, macOS and Windows.
+On 29 December 2026, the [repository test suite](https://github.com/cihanatak/lr-memory/actions/runs/52416394103) passed **405 tests in each of six configurations** across Linux, macOS and Windows.
+
+[LR Memory 0.4.0 · Separate reader](https://github.com/cihanatak/lr-memory/blob/41fa67505fa543bf216593beff269620c60bf3e9/bench/recall/README.md) · In a pre-release study on one author’s mostly Turkish private index, two blinded model judges agreed that the reader retrieved supporting sources for 39 of 46 questions, compared with 25 for one-shot search. They assessed only the sources. This measure was added after the original test. On that test, the reader found a source near the labelled row for 27 questions versus 17 for one-shot search, short of the target of 30. Estimated total token use was higher with the reader. The offline demo uses the local cue and does not run this study.
 
 [Screen check replay](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.md#what-was-measured-and-what-was-left-out) · In a separate replay of 2,783 turns from the author’s own work (seven weeks, mostly browser games), two models reviewing cases blind judged 6 of 7 prompts warranted with COL 0.4.1, up from 4 of 8 with 0.4.0. The remaining prompt followed a metadata edit. The same turns informed the fix, so precision on new work is unknown. The replay did not measure whether agents actually looked at the screen when prompted. On 40 held-out closing messages, the judges agreed on 39 and both versions matched their verdict on 35. On the 97 messages used for tuning, matches rose from 73 to 84.
 

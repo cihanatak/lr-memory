@@ -31,7 +31,7 @@ The rest needs no model:
    - a background job;
    - a step that cannot be taken back, such as `git push`, a publish, a deploy or a Kaggle submission.
 
-   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude writes `Result [key]: <observed>`. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
+   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude adds `Result [key]: <observed>` to the description of another command; it is told to keep these lines out of its answer to you. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
 4. **A key scan before every commit and push.**
    - A commit is judged on what it will record. That covers the staged diff, the changes `-a` picks up, and the files that a `git add` earlier in the same command is about to stage.
    - A push is judged on the commits that no remote has yet.
@@ -74,10 +74,10 @@ A long job starts with its prediction in the description:
 Run the suite. Prediction [tests]: 41 passed, 0 failed (~2 min)
 ```
 
-The reply that reports the result carries the observed value:
+When the result is in, the description of a later command carries the observed value, and the reply tells it in plain words:
 
 ```
-Result [tests]: 41 passed, 0 failed in 2.1 min
+Note it in the log. Result [tests]: 41 passed, 0 failed in 2.1 min
 ```
 
 The Turkish forms `Öngörü [anahtar]: …` and `Sonuç [anahtar]: …` are read the same way.

@@ -5,8 +5,9 @@ TEXT = {
     "en": {
         "rule_predict": ("COL is on. Before a background job or a step that cannot be taken back (git push, a deploy, "
                          "a publish), put a measurable prediction in the command's description: 'Prediction [key]: "
-                         "<what> <number or range> (~<time>)'. When the result is in, write 'Result [key]: <observed "
-                         "number>' in your reply; COL compares the two from the numbers."),
+                         "<what> <number or range> (~<time>)'. When the result is in, add 'Result [key]: "
+                         "<observed number>' to the description of a later command; COL compares the two from the "
+                         "numbers. Keep these lines out of your reply: tell the user the result in plain words."),
         "rule_claims": ("When you stop, COL checks your last message: a commit you name must exist, a file you cite "
                         "must be on disk, a test count you give must appear in real test output, and tests you "
                         "call passing must have run after your last code change."),
@@ -31,13 +32,16 @@ TEXT = {
         "gate_job": ("COL prediction ledger: write the expected result before starting a background job. Add a "
                      "measurable prediction to the command's description: 'Prediction [key]: <what> <number or "
                      "range> (~<time>)', for example 'Prediction [tests]: 41 passed, 0 failed (~2 min)'. When the "
-                     "result is in, write 'Result [key]: <observed number>' in your reply; COL compares them."),
+                     "result is in, add 'Result [key]: <observed number>' to the description of a later command, not to "
+                     "your reply; COL compares them."),
         "gate_final": ("COL prediction ledger: '{step}' cannot be taken back or reaches the outside world. First write "
                        "its expected effect in the command's description: 'Prediction [key]: <what> <number or "
                        "range> (~<time>)', for example 'Prediction [push]: main moves 1 commit ahead, CI green "
-                       "(~3 min)'. When it is done, write 'Result [key]: <observed>' in your reply."),
+                       "(~3 min)'. When it is done, add 'Result [key]: <observed>' to the description of a later command, "
+                       "not to your reply."),
         "due_head": "COL prediction ledger: these predictions are waiting for a result:",
-        "due_tail": "If the result is in, write 'Result [key]: <observed number>' in your reply; if not, ignore this.",
+        "due_tail": ("If the result is in, add 'Result [key]: <observed number>' to the description of your next command, not "
+                     "to your reply; if it is not in, or you run no command, ignore this."),
         "secrets_head": "COL key scan: this commit or push would put these into the repository:",
         "secrets_line": "- {where}: {kind} ({mask}), fingerprint {fp}",
         "secrets_tail": ("Take the key out of the file (move it to an environment variable or a git-ignored file) "
@@ -86,8 +90,9 @@ TEXT = {
     "tr": {
         "rule_predict": ("Bu oturumda COL açık. Arka plan işinden ya da geri alınamayan bir adımdan (git push, "
                          "dağıtım, yayın) önce komutun description alanına ölçülebilir bir öngörü yaz: 'Öngörü "
-                         "[anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)'. Sonuç gelince cevabında 'Sonuç "
-                         "[anahtar]: <gözlenen sayı>' yaz; COL ikisini sayılardan karşılaştırır."),
+                         "[anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)'. Sonuç gelince sonraki "
+                         "bir komutun description alanına 'Sonuç [anahtar]: <gözlenen sayı>' ekle; COL ikisini sayılardan "
+                         "karşılaştırır. Bu satırları cevabına yazma: kullanıcıya sonucu düz sözle anlat."),
         "rule_claims": ("Durduğunda COL son mesajını denetler: andığın commit var olmalı, verdiğin dosya diskte "
                         "olmalı, söylediğin test sayısı gerçek test çıktısında geçmeli, geçiyor dediğin testler "
                         "son kod değişikliğinden sonra koşmuş olmalı."),
@@ -111,14 +116,16 @@ TEXT = {
                        "('ekranda bakmadım')."),
         "gate_job": ("COL öngörü defteri: arka plan işini başlatmadan önce beklenen sonucu yaz. Komutun description "
                      "alanına ölçülebilir bir öngörü ekle: 'Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da "
-                     "saat>)', örneğin 'Öngörü [testler]: 41 geçer, 0 düşer (~2 dk)'. Sonuç gelince cevabında 'Sonuç "
-                     "[anahtar]: <gözlenen sayı>' yaz; karşılaştırmayı COL yapar."),
+                     "saat>)', örneğin 'Öngörü [testler]: 41 geçer, 0 düşer (~2 dk)'. Sonuç gelince sonraki bir "
+                     "komutun description alanına 'Sonuç [anahtar]: <gözlenen sayı>' ekle, cevabına yazma; karşılaştırmayı "
+                     "COL yapar."),
         "gate_final": ("COL öngörü defteri: '{step}' geri alınamaz ya da dışarıya gider. Önce beklenen etkiyi komutun "
                        "description alanına yaz: 'Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)', "
-                       "örneğin 'Öngörü [gönderim]: main 1 commit ilerler, CI yeşil (~3 dk)'. Bitince cevabında "
-                       "'Sonuç [anahtar]: <gözlenen>' yaz."),
+                       "örneğin 'Öngörü [gönderim]: main 1 commit ilerler, CI yeşil (~3 dk)'. Bitince sonraki bir "
+                       "komutun description alanına 'Sonuç [anahtar]: <gözlenen>' ekle, cevabına yazma."),
         "due_head": "COL öngörü defteri: sonucu bekleyen öngörüler var:",
-        "due_tail": "Sonuç geldiyse cevabında 'Sonuç [anahtar]: <gözlenen sayı>' yaz; gelmediyse bunu görmezden gel.",
+        "due_tail": ("Sonuç geldiyse sıradaki komutunun description alanına 'Sonuç [anahtar]: <gözlenen sayı>' ekle, cevabına "
+                     "yazma; gelmediyse ya da komut çalıştırmayacaksan bunu görmezden gel."),
         "secrets_head": "COL anahtar taraması: bu commit ya da push depoya şunları koyacak:",
         "secrets_line": "- {where}: {kind} ({mask}), parmak izi {fp}",
         "secrets_tail": ("Anahtarı dosyadan çıkar (bir ortam değişkenine ya da .gitignore'daki bir dosyaya taşı) ve "

@@ -32,11 +32,13 @@ Kargo, tutar 50 veya üzerindeyse ücretsiz. Testler 49, 50 ve 51’i kontrol ed
 
 Demo gerçek Python testlerini çalıştırıyor, dosyayı değiştiriyor ve örnek bir konuşmayı [COL’un Stop kancasına](../plugins/col/scripts/col/hooks.py) veriyor. Kancanın yanıtı ve denetim kaydı ayrı ayrı kontrol ediliyor. **COL eski sonucu fark ediyor. Hatayı yeniden çalıştırılan test buluyor.** Düzeltmeyi demo betiği yapıyor. Ajan mesajları önceden yazıldı, dil modeli çalıştırılmadı.
 
-### COL 0.5.0 ile doğrulama
+### COL 0.5.1 ile doğrulama
 
-29 Aralık 2026’da [`f16952d`](https://github.com/cihanatak/lr-memory/commit/f16952deb69d501059274584aa262b0ecf7fb265) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
+29 Aralık 2026’da [`41fa675`](https://github.com/cihanatak/lr-memory/commit/41fa67505fa543bf216593beff269620c60bf3e9) sürümüyle Python 3.12 ve 3.13’te [üç kararın üçünü de](expected-output.txt) yeniden elde ettik. Bu örnek test sonucunun güncelliğini denetler. Ajanların bu hatayı ne sıklıkla yaptığını ölçmez.
 
-28 Aralık 2026’da [depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52380301722) **389’u da** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+29 Aralık 2026’da [depodaki testlerin](https://github.com/cihanatak/lr-memory/actions/runs/52416394103) **405’i de** Linux, macOS ve Windows’ta denenen altı yapılandırmanın her birinde geçti.
+
+[LR Memory 0.4.0 · Ayrı okuyucu](https://github.com/cihanatak/lr-memory/blob/41fa67505fa543bf216593beff269620c60bf3e9/bench/recall/README.md) · Sürüm öncesi çalışmada tek bir yazarın çoğunlukla Türkçe olan özel dizini kullanıldı. İki model, hangi kaynağı hangi yöntemin bulduğunu bilmeden yalnızca kaynakları değerlendirdi. İkisinin de yanıtı desteklediğini düşündüğü kaynaklara tek seferlik arama 46 sorunun 25’inde, ayrı okuyucu 39’unda ulaştı. Bu ölçüt ilk testten sonra eklendi. İlk testte işaretli kayda yakın bir kaynak bulma sayısı 17’den 27’ye çıktı ancak 30 hedefine ulaşmadı. Okuyucuyla tahmini toplam token kullanımı arttı. Çevrimdışı demo yerel aramayı kullanır ve bu deneyi tekrarlamaz.
 
 [Ekran denetimi deneyi](https://github.com/cihanatak/lr-memory/blob/eb254e2859a114bdf1dbb124847219ea650e2688/plugins/col/README.tr.md) · Yazarın yedi haftalık çalışmasından, çoğu tarayıcı oyunlarına ait 2.783 tur ayrı bir deneyde yeniden oynatıldı. Kör değerlendirme yapan iki model, COL 0.4.0’ın 8 sorusundan 4’ünü, 0.4.1’in 7 sorusundan 6’sını yerinde buldu. Gereksiz soru bir üst bilgi değişikliğinden sonra geldi. Düzeltmede aynı turlar kullanıldığı için yeni işlerdeki isabet oranı bilinmiyor. Ajanların sorudan sonra ekrana bakıp bakmadığı ölçülmedi. Ayrı tutulan 40 kapanış mesajının 39’unda modeller uzlaştı. İki sürüm de bunların 35’inde aynı kararı verdi. Düzeltmede kullanılan 97 mesajda ise eşleşme sayısı 73’ten 84’e çıktı.
 

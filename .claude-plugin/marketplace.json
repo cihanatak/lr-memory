@@ -5,13 +5,13 @@
     "url": "https://github.com/cihanatak"
   },
   "metadata": {
-    "description": "Claude Code plugins from LR (Living Runtime), built for better use of the intelligence that is already there: memory that survives compaction and spans every session, COL (Cognitive Operating Loop), which checks claims against what actually ran, and the mind panel, one local page that shows where each of the layer's 13 aims stands, from your own files."
+    "description": "Claude Code plugins from LR (Living Runtime), built for better use of the intelligence that is already there: memory that survives compaction and spans every session, COL (Cognitive Operating Loop), which checks claims against what actually ran, and the mind panel, one local page that shows what the layer did for you, from your own files."
   },
   "plugins": [
     {
       "name": "lr-memory",
       "source": "./plugins/lr-memory",
-      "description": "A verbatim working note across compaction, the turns of earlier sessions that each prompt brings back (the cue), a search over every past session (the recall skill), and a daily sleep pass that turns your own words into memory rules (the sleep skill). The note, the cue and the search are local and spend no model tokens.",
+      "description": "A verbatim working note across compaction, the turns of earlier sessions that each prompt brings back (the cue), answers from any past session through a small reader of its own (the recall skill), and a daily sleep pass that turns your own words into memory rules (the sleep skill). The note and the cue are local and spend no model tokens; recall and sleep call the model.",
       "category": "productivity",
       "keywords": ["memory", "compaction", "recall", "search", "sleep"]
     },
@@ -25,7 +25,7 @@
     {
       "name": "mind",
       "source": "./plugins/mind",
-      "description": "The mind panel: one local page for LR Memory, COL and scnc. For each of 13 aims it shows what the aim is, how it is measured, what the last measurement says, and live numbers read from your own logs, transcripts and memory files when the page is made. Every number names its source; nothing is sample data. Standard library only; no network, no model calls.",
+      "description": "The mind panel: one local page that shows what LR Memory, COL and scnc did for you, one line per event with the file it came from, the differences measured with and without them, and what does not work yet. Read from your own logs, transcripts and memory files when the page is made; nothing is sample data. Standard library only; no network, no model calls.",
       "category": "productivity",
       "keywords": ["dashboard", "metrics", "memory", "verification", "local"]
     }

@@ -67,7 +67,7 @@ The three reports were written for this example. Their counts tell us nothing ab
 
 </details>
 
-**Reproduced on 29 December 2026** with LR Memory 0.3.6, COL 0.5.0 and Mind 0.1.1 ([`f16952d`](https://github.com/cihanatak/lr-memory/commit/f16952deb69d501059274584aa262b0ecf7fb265)). The output matched on Python 3.12 and 3.13. [See the test run and the separate reader evaluation](README.md#verified-with-col-050).
+**Reproduced on 29 December 2026** with LR Memory 0.4.0, COL 0.5.1 and Mind 0.2.0 ([`41fa675`](https://github.com/cihanatak/lr-memory/commit/41fa67505fa543bf216593beff269620c60bf3e9)). The output matched on Python 3.12 and 3.13. [See the test run and the separate reader evaluation](README.md#verified-with-col-051).
 
 ## Run it yourself
 
@@ -98,7 +98,7 @@ Review the linked plugin’s requirements and data use. Pick the command for the
 - [COL](https://github.com/cihanatak/lr-memory/tree/main/plugins/col) · `/plugin install col@living-runtime`
 - [Mind](https://github.com/cihanatak/lr-memory/tree/main/plugins/mind) · `/plugin install mind@living-runtime`
 
-The marketplace follows the live repository. LR Memory’s optional sleep feature and COL’s optional independent reader use a model. This demo runs neither.
+The marketplace follows the live repository. LR Memory’s `recall` and optional `sleep` features and COL’s optional independent review use a model. This demo uses the local cue and calls no model.
 
 </details>
 

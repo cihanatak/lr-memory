@@ -12,9 +12,9 @@ Living Runtime, Claude Code'a zekâ eklemeye çalışmaz. Var olan zekâyı daha
 
 ## Ne durumdalar
 
-2026-12-27 itibarıyla: **1** çalışıyor · **5** kısmen · **4** tutmuyor · **2** kullanılmıyor · **1** belirsiz.
+2026-12-29 itibarıyla: **1** çalışıyor · **5** kısmen · **4** tutmuyor · **2** kullanılmıyor · **1** belirsiz.
 
-Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 8. amaç Aralık 2026'da yeniden ölçüldü; ötekiler 7 Kasım 2026 öncesi kayıttan: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. Gerçek işte 28 günlük açık/kapalı deney 5 Aralık'ta 10 tam gün çiftiyle bitti; kolları ayırmaya yetmedi (p = 0,35), o büyüklükte bir etki aylar isterdi. Şimdiye kadar ölçülen farklar bu depodaki sınamalardan geliyor.
+Yazarın kendi makinesi; bu eklentilerin parçası olduğu özel sistemin tamamı (LR, COL, scnc). 2. ve 8. amaçlar Aralık 2026'da yeniden ölçüldü; ötekiler 7 Kasım 2026 öncesi kayıttan: etiketlenmiş 14 gece, 471 operatör mesajı, 74 düzeltme. Gerçek işte 28 günlük açık/kapalı deney 5 Aralık'ta 10 tam gün çiftiyle bitti; kolları ayırmaya yetmedi (p = 0,35), o büyüklükte bir etki aylar isterdi. Şimdiye kadar ölçülen farklar bu depodaki sınamalardan geliyor.
 
 Amaçların bir kısmı henüz tutmuyor; bu sayfa hangileri olduğunu yazar. Ölçümler yazarın kendi kaydında, tek okuyucuyla yapıldı; bir kıyaslama testi değildir.
 
@@ -23,7 +23,7 @@ Amaçların bir kısmı henüz tutmuyor; bu sayfa hangileri olduğunu yazar. Öl
 | # | Amaç | Durum | Ölçüt | Son ölçüm |
 | --- | --- | --- | --- | --- |
 | 1 | Sohbet hiç kapanmaz, özetlemede bilgi kaybolmaz | ✕ tutmuyor | Özetlemeden sonra eski bilginin elde kalan payı | Tek özetlemede Claude Code'un özeti de kayıpsız, LR'nin payı 0. Üst üste özetlemede eski operatör mesajlarının ~%90'ını ikisi de taşımıyor; not ~2 puan ekliyor |
-| 2 | Yaşanan birebir kaydedilir, gerekince bulunur | ◐ kısmen | Aranan bilginin kaynağı ilk 3 sonuçta mı | 9 soruda 8; gerçek mesaj sorgu olunca 8'de 3 tam, 3 kısmi |
+| 2 | Yaşanan birebir kaydedilir, gerekince bulunur | ◐ kısmen | Aramanın getirdiği kaynaklar geçmişle ilgili sorunun cevabını taşıyor mu | Ayrı okuyucuyla 46 gerçek sorunun 39'u, aynı kayıtta tek seferlik aramayla 25'i (iki kör hakem, p = 0,0005). |
 | 3 | Düzeltmeler ve doğrulanmış dersler kurala döner | ✓ çalışıyor | Düzeltmelerin kaçından kural doğdu | 74 düzeltmenin en az 24'ünden bir kural ya da ek doğdu (alt sınır; tek okuyucu) |
 | 4 | Kural gereken anda kendiliğinden geri gelir | ✕ tutmuyor | Kural yazılıyken düzeltme geldiyse, kural o sırada geri gelmiş miydi | Önceden kuralı olan (var ya da kısmen) 57 düzeltmenin 3'ünde kuralın ipucu son 24 saatte gelmişti; ipucu en az bir kez gelen kural 15 |
 | 5 | Gece pekiştirir, işe yaramayanı söndürür | ◐ kısmen | Yazılan ve sönen kural | 16 gecede 32 kural yazıldı; dosya 408'den 452'ye, hiç açılmayan 210'dan 242'ye çıktı; söndürme yok |

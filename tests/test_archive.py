@@ -200,6 +200,54 @@ def test_one_background_update_runs_at_a_time(transcript):
     assert archive.background_update()["files"] == 1 and not lock.exists()
 
 
+def test_show_opens_a_long_hit_where_its_words_stand(transcript):
+    """29 Dec review: the search found the words and show printed the row's first 1,200 characters without them; an
+    agent's report was not printed at all. Every kind of hit now shows the words it was found by."""
+    far = ("Nothing of note here. " * 900) + "The decision is zebrafish 4711. " + ("More of the same. " * 900)
+    rows = [{"type": "user", "timestamp": "2026-10-26T09:00:00Z", "origin": {"kind": "human"},
+             "message": {"role": "user", "content": far.replace("zebrafish", "userword")}},
+            {"type": "assistant", "timestamp": "2026-10-26T09:01:00Z",
+             "message": {"id": "a1", "content": [{"type": "text", "text": far.replace("zebrafish", "replyword")}]}},
+            {"type": "assistant", "timestamp": "2026-10-26T09:02:00Z", "message": {"id": "a2", "content": [
+                {"type": "tool_use", "id": "ag", "name": "Agent", "input": {"description": "look", "prompt": "x"}}]}},
+            {"type": "user", "timestamp": "2026-10-26T09:03:00Z", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "ag", "content": [{"type": "text", "text": far.replace("zebrafish", "reportword")}]}]}},
+            {"type": "user", "timestamp": "2026-10-26T09:04:00Z", "isCompactSummary": True,
+             "message": {"role": "user", "content": far.replace("zebrafish", "summaryword")}}]
+    write(transcript, rows)
+    archive.update()
+    for word in ("userword", "replyword", "reportword", "summaryword"):
+        hit = archive.search(word)[0]
+        shown = archive.show(hit["ref"], words=word)
+        assert f"{word} 4711" in shown and len(shown) < 10000, word
+        assert f"{word} 4711" not in archive.show(hit["ref"])  # without the words: the two ends, marked as cut
+        assert "[…]" in archive.show(hit["ref"])
+
+
+def test_no_cut_shows_half_a_key_and_no_other_tools_output_is_called_a_report(transcript):
+    """29 Dec, second review: the text was cut first and masked after, so a window that began inside a key printed the rest
+    of it; and any tool's output came out as a report when its row was asked for."""
+    pem = "-----BEGIN RSA " + "PRIVATE KEY-----\n" + "\n".join("QUJD" * 16 for _ in range(25)) + "\n-----END RSA " + "PRIVATE KEY-----"
+    key = "sk-ant-" + "Q7" * 45
+    rows = [{"type": "assistant", "timestamp": "2026-10-26T09:00:00Z", "message": {"id": "a", "content": [
+                {"type": "text", "text": pad + secret + " needle " + "after " * 1500}]}}
+            for secret in (key, pem) for pad in ("w " * n for n in (40, 380, 420, 800, 1650, 1700))]
+    rows += [{"type": "assistant", "timestamp": "2026-10-26T09:02:00Z", "message": {"id": "b", "content": [
+                {"type": "tool_use", "id": "env", "name": "Bash", "input": {"command": "cat .env", "description": "look"}},
+                {"type": "tool_use", "id": "ag", "name": "Agent", "input": {"description": "look", "prompt": "x"}}]}},
+             {"type": "user", "timestamp": "2026-10-26T09:03:00Z", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "env", "content": "DB_PASSWORD=hunter2"}]}},
+             {"type": "user", "timestamp": "2026-10-26T09:04:00Z", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "ag", "content": "Found it. [main 0d8b75a] the fix\n" + "The report goes on. " * 30}]}}]
+    write(transcript, rows)
+    for n in range(1, 13):
+        for words in ("needle", ""):
+            shown = archive.show(f"{SID[:8]}:{n}", words=words)
+            assert "Q7Q7Q7" not in shown and "QUJDQUJD" not in shown, (n, words)
+    assert "hunter2" not in archive.show(f"{SID[:8]}:14")
+    assert "The report goes on." in archive.show(f"{SID[:8]}:15")
+
+
 def test_the_command_line_searches_and_shows(transcript):
     write(transcript, _rows())
     run = [sys.executable, str(SCRIPTS / "lrm.py")]

@@ -31,7 +31,7 @@ Geri kalanı model istemez:
    - arka plan işleri;
    - geri alınamayan adımlar: `git push`, paket yayımlama, dağıtım ya da Kaggle gönderimi gibi.
 
-   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude `Sonuç [anahtar]: <gözlenen>` yazar. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
+   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude başka bir komutun açıklamasına `Sonuç [anahtar]: <gözlenen>` ekler; size yazdığı cevaba bu satırları koymaması söylenir. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
 4. **Her commit ve push öncesinde anahtar taraması.**
    - Bir commit, kaydedeceği şeye göre değerlendirilir. Buna sahnedeki değişiklikler, `-a`'nın alacağı değişiklikler ve aynı komutta daha önce gelen bir `git add`'in sahneye koymak üzere olduğu dosyalar girer.
    - Bir push, henüz hiçbir uzak depoda olmayan commit'lere göre değerlendirilir.
@@ -76,10 +76,10 @@ Uzun bir iş, öngörüsü description alanında olarak başlar:
 Testleri koştur. Öngörü [testler]: 41 geçer, 0 düşer (~2 dk)
 ```
 
-Sonucu bildiren cevap gözlenen değeri yazar:
+Sonuç gelince sonraki bir komutun açıklaması gözlenen değeri taşır, cevap ise düz sözle anlatır:
 
 ```
-Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
+Günlüğe yaz. Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
 ```
 
 İngilizce `Prediction [key]: …` ve `Result [key]: …` biçimleri de aynı okunur.
