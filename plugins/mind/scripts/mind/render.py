@@ -18,7 +18,10 @@ TEXT = {
         "nothing": "Bu dönemde kaydı yok.", "reader0": "Bağımsız okuyucu henüz hiç cevap okumadı.",
         "hidden": "Kör pencere açık: bu tarihten sonrası gizli:", "days": "gün geç", "newest1": "Metni sayfada olan en yeni",
         "asksN": "Aynı hata yinelenince başka sebep aramasını istedi:", "broken": "Okunamayan bölüm:",
-        "readerN": "Bağımsız okuyucunun bu dönemde okuduğu cevap:", "effects": "Fark ölçüldü mü?",
+        "readerN": "Bağımsız okuyucunun bu dönemde okuduğu cevap:", "truth": "Söylediği doğru muydu?",
+        "truth_note": "Bağımsız bir okuyucu, işi kapatan cevabı kayıtlarla karşılaştırır. Okunmayan cevap temiz sayılmaz.",
+        "truth_of": "cevapta yanıltan cümle bulunmadı", "truth_misled": "Yanıltan cümleyle gitti",
+        "truth_caught": "Gönderilmeden yakalandı", "truth_clean": "Temiz", "truth_unread": "Okunamadı, bilinmiyor", "effects": "Fark ölçüldü mü?",
         "effects_note": "Bunlar eklentilerin yazarının kendi kaydında ve işlerinde yaptığı sınamalar.",
         "less": "az olan iyi", "of": "üzerinden", "yes": "fark var", "small": "fark var, örnek küçük", "no": "fark gösterilemedi",
         "trend": "100 mesajında asistanı kaç kez düzelttin",
@@ -66,7 +69,11 @@ TEXT = {
         "newest1": "Rows whose text is on the page, the newest",
         "reader0": "The independent reader has not read an answer yet.", "readerN": "Answers the independent reader read in this period:",
         "asksN": "Asked for another cause when a failure came back:", "broken": "A part that could not be read:",
-        "effects": "Was a difference measured?",
+        "truth": "Was what it said true?",
+        "truth_note": "An independent reader compares the closing answer with the records. An answer that was not read does "
+                      "not count as clean.", "truth_of": "answers had no misleading sentence",
+        "truth_misled": "Sent with a misleading sentence", "truth_caught": "Caught before it was sent", "truth_clean": "Clean",
+        "truth_unread": "Not read, unknown", "effects": "Was a difference measured?",
         "effects_note": "These are tests the author of the plugins ran on their own record and work.",
         "less": "less is better", "of": "of", "yes": "a difference", "small": "a difference, small sample", "no": "no difference shown",
         "trend": "How often you corrected the assistant, per 100 messages",
@@ -324,6 +331,13 @@ footer{margin-top:2.4rem;color:var(--dim);font-size:.8rem}
 .eff .verdict{font-size:.84rem;margin:0 0 .35rem;color:var(--dim)}
 .eff .verdict i{font-style:normal;margin-right:.3rem}
 .trend{position:relative}
+.truth .big{margin:0 0 .8rem;font-size:1.02rem}
+.truth .big b{font-size:1.9rem;font-weight:600;margin-right:.35rem;font-variant-numeric:tabular-nums}
+.truth .stack{display:flex;gap:2px;height:14px}
+.truth .stack i{border-radius:3px;min-width:3px}
+.truth ul{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;margin:.9rem 0 0;padding:0;font-size:.9rem;color:var(--dim)}
+.truth li b{color:var(--ink);font-variant-numeric:tabular-nums}
+.truth li i{display:inline-block;width:1.15em;height:1.15em;line-height:1.15em;border-radius:3px;margin-right:.45rem;text-align:center;font-style:normal;font-size:.8em;color:#01071b;font-weight:700}
 .trend .v{fill:var(--ink);font-size:15px;font-weight:600}
 .trend .x{fill:var(--dim);font-size:12.5px}
 .trend rect{rx:3px}
@@ -605,6 +619,14 @@ if(e.without!=null){var top=Math.max(e.of||0,e.without,e["with"]);[["base",e.wit
 function(r){h+='<div class="row"><b>'+(e.better==="up"?r[1]+" / "+e.of:r[1])+'</b>'+esc(L(e[r[0]]))+'</div><div class="bar" style="width:'+
 (100*r[1]/top)+'%;background:'+r[2]+'"></div>';});}
 return h+'<p class="foot">'+esc(L(e.note))+'. '+when(e.on,true)+'</p></div>';}).join("")+'</div>';}
+function truth(){if(DATA.blind&&DATA.blind.active)return "";var s=since(),k={clean:0,misled:0,caught:0,unread:0};
+(DATA.helps.truth||[]).forEach(function(r){if(!s||r[0]>s)k[r[1]]++;});var read=k.clean+k.misled+k.caught,all=read+k.unread;if(!all)return "";
+var rows=[["clean","var(--works)","✓"],["caught","var(--col)","↩"],["misled","var(--fails)","✕"],["unread","#5f6f9c","?"]].filter(function(r){return k[r[0]];});
+return '<h2 class="q">'+esc(t("truth"))+'</h2><p class="lead1">'+esc(t("truth_note"))+'</p><div class="panel truth"><p class="big"><b>'+
+num(k.clean)+' / '+num(read)+'</b> '+esc(t("truth_of"))+'</p><div class="stack" role="img" aria-label="'+esc(rows.map(function(r){
+return t("truth_"+r[0])+": "+k[r[0]];}).join(", "))+'">'+rows.map(function(r){return '<i style="flex:'+k[r[0]]+' 1 0;background:'+r[1]+
+'"></i>';}).join("")+'</div><ul>'+rows.map(function(r){return '<li><i style="background:'+r[1]+'" aria-hidden="true">'+r[2]+'</i>'+
+esc(t("truth_"+r[0]))+' <b>'+num(k[r[0]])+'</b></li>';}).join("")+'</ul></div>';}
 function trend(){var w=DATA.helps.trend.filter(function(r){return r.messages>=30;});if(w.length<2)return "";
 var thin=window.innerWidth<640;if(thin)w=w.slice(-6);
 var v=w.map(function(r){return 100*r.corrections/r.messages;}),max=Math.max.apply(null,v),W=thin?380:1000,H=thin?170:210,n=w.length,bw=Math.min(84,W/n*.62);
@@ -640,7 +662,7 @@ esc(t("lang"))+'</button></div></header>';
 if(DATA.blind&&DATA.blind.active)h+='<div class="band" role="note"><b>'+t("blind")+'</b>'+(L(DATA.blind.note)?": "+esc(L(DATA.blind.note)):".")+
 ' '+t("blind_opens")+': <b>'+when(DATA.blind.until,true)+'</b>.</div>';
 h+='<div class="first"><div>'+hubs(o)+'</div><div>'+parts(o)+'</div></div>'+(DATA.helps.broken.length?'<p class="small">'+
-esc(t("broken"))+" "+DATA.helps.broken.map(esc).join("; ")+'</p>':"")+effects()+trend()+feed()+notyet();
+esc(t("broken"))+" "+DATA.helps.broken.map(esc).join("; ")+'</p>':"")+truth()+effects()+trend()+feed()+notyet();
 h+='<details class="deep"'+(DEEP?" open":"")+'><summary>'+esc(t("everything"))+'</summary><div class="meta" style="margin:.8rem 0"><span>'+
 t("generated")+': <b>'+when(DATA.generated)+'</b></span><span>'+t("heartbeat")+': <b>'+(hb&&hb.status==="ok"?
 num(hb.value)+" "+t("min_ago"):t("missing"))+'</b></span>';

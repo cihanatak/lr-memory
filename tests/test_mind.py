@@ -296,6 +296,33 @@ def test_one_part_cannot_push_another_off_the_page_and_an_odd_row_costs_only_its
     render.page(collect.collect(collect.resolve(cfg))).encode("utf-8")  # nothing on the page that a file cannot hold
 
 
+def test_an_answer_that_was_not_read_is_never_counted_as_clean(lay):
+    """The old truth score said 1.00 in every week that had nothing to measure (2,258 rows of 2,258)."""
+    tmp, cfg = lay
+    write_logs()
+    (tmp / "col" / "refute.jsonl").unlink(missing_ok=True)
+    log = col_common.log
+
+    def seen():
+        d = collect.collect(collect.resolve(cfg))
+        return sorted(s for _, s in d["helps"]["truth"]), render.page(d)
+
+    log("refute", {"session": "s", "event": "skipped", "why": "budget"})
+    log("refute", {"session": "s", "limited": "weekly limit"})
+    log("refute", {"session": "s", "event": "skipped", "why": "late", "draft": True})  # its answer has its own row
+    log("refute", {"session": "s", "event": "answer", "corrected": 1, "of": 2})  # not a reading
+    log("refute", {"session": "s", "claims": 0, "problems": []})  # nothing in it could be checked
+    assert seen()[0] == ["unread", "unread"]
+    bad = [{"effect": "wrong impression", "quote": "a", "correct": "b"}]
+    log("refute", {"session": "s", "claims": 9, "problems": []})
+    log("refute", {"session": "s", "claims": 9, "problems": [{**bad[0], "effect": "minor"}]})
+    log("refute", {"session": "s", "claims": 9, "problems": bad, "told": 1})
+    log("refute", {"session": "s", "claims": 9, "problems": bad, "draft": True})
+    states, page = seen()
+    assert states == ["caught", "clean", "clean", "misled", "unread", "unread"]
+    assert "An answer that was not read does not count as clean" in page
+
+
 def test_the_weekly_corrections_come_from_reports_that_count_them(lay):
     tmp, cfg = lay
     for day, said, fixed in (("2026-10-26", 40, 3), ("2026-10-27", 20, 2), ("2026-11-02", 10, 0)):

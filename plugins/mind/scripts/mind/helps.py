@@ -87,8 +87,10 @@ def _wrote(a: dict) -> str:
 def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None) -> dict:
     """{"events": rows with their text, newest first, KEPT of each part; "ticks": [time, part, kind, how many] of every
     row; "read": when the independent reader read an answer; "asks": when a repeated
-    failure made scnc ask for another cause; "trend": corrections per week}"""
-    events, reads, trend, asks = [], [], {}, []
+    failure made scnc ask for another cause; "trend": corrections per week; "truth": [time, what became of it] of each
+    closing answer the reader should have read: "clean", "misled", "caught" (in the draft, before it was sent) or
+    "unread"}. An answer that was not read is never counted as clean."""
+    events, reads, trend, asks, truth = [], [], {}, [], []
 
     def add(ep, part, kind, text="", more="", source="", n=1):
         if ep is not None and (cut is None or ep < cut):
@@ -139,7 +141,12 @@ def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None
 
     def reader():
         for ep, r in rows(kept, "refute"):
-            if "told" not in r or (cut is not None and ep >= cut):
+            if cut is not None and ep >= cut:
+                continue
+            state = judged(r)
+            if state:
+                truth.append([c.iso(ep), state])
+            if "told" not in r:
                 continue
             reads.append(c.iso(ep))
             for p in items(r.get("problems")) if r["told"] else ():
@@ -197,9 +204,19 @@ def collect(cfg: dict, kept: dict, files: dict, recalls: list, cut: float | None
         room[e["part"]] = room.get(e["part"], 0) + 1
         if room[e["part"]] <= KEPT:
             shown.append(e)
-    return {"events": shown, "ticks": [[e["at"], e["part"], e["kind"], e["n"], e["source"]] for e in events], "read": reads, "asks": asks,
+    return {"truth": sorted(truth), "events": shown, "ticks": [[e["at"], e["part"], e["kind"], e["n"], e["source"]] for e in events], "read": reads, "asks": asks,
             "trend": [{"week": w, "messages": m, "corrections": k, "nights": n} for w, (m, k, n) in sorted(trend.items())],
             "broken": broken}
+
+
+def judged(row: dict) -> str | None:
+    """What one row of the reader's log says about an answer; None when it is about something else."""
+    if row.get("event") in ("skipped", "error") or row.get("limited"):
+        return None if row.get("draft") else "unread"  # the answer itself comes after its draft, with its own row
+    if not row.get("claims"):  # nothing in the answer could be checked, or the row is not a reading
+        return None
+    found = [p for p in items(row.get("problems")) if (p.get("etki") or p.get("effect")) not in MINOR]
+    return "clean" if not found else "caught" if row.get("draft") else "misled"
 
 
 def stopped(row: dict, cfg: dict) -> bool:
