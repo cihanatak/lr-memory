@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -31,7 +32,7 @@ def serve(cfg: dict, port: int, lang: str, transcripts: bool) -> int:
     """A page for this machine only (127.0.0.1); the data is collected at most once a minute."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    from mind import render
+    from mind import collect, render
     lock, held = threading.Lock(), {"at": 0.0, "data": None}
 
     def data() -> dict:
@@ -60,6 +61,10 @@ def serve(cfg: dict, port: int, lang: str, transcripts: bool) -> int:
         def log_message(self, *args):
             pass
 
+    if threading.current_thread() is threading.main_thread():  # a closed terminal ends the page as Ctrl+C does
+        for name in ("SIGTERM", "SIGHUP"):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), lambda n, _: sys.exit(128 + n))
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     say(f"mind panel: http://127.0.0.1:{port}/ (Ctrl+C stops it)")
     try:
@@ -68,6 +73,7 @@ def serve(cfg: dict, port: int, lang: str, transcripts: bool) -> int:
         pass
     finally:
         httpd.server_close()
+        collect.end_cards()
     return 0
 
 

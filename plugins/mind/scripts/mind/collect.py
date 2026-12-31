@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import statistics
 import subprocess
 import tempfile
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -894,6 +896,49 @@ def health(cfg: dict) -> dict | None:
     return metric("up" if up else "down", "state", [url], how, as_of=iso(time.time()))
 
 
+_running, _closed = set(), threading.Event()
+
+
+def _end(p: subprocess.Popen) -> None:
+    """A card and all it started."""
+    try:
+        if os.name == "nt":
+            subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe"), "/T", "/F",
+                            "/PID", str(p.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=CARD, creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    p.kill()
+
+
+def end_cards() -> None:
+    """The served page closes: the card that runs has nobody left to watch its time."""
+    _closed.set()
+    for p in list(_running):
+        _end(p)
+
+
+def _run_card(cmd: list, cwd: str | None, said) -> None:
+    """Past its time a card is ended with all it started: a page left open asks again every minute."""
+    if _closed.is_set():
+        raise OSError("the page is closed")
+    windows = os.name == "nt"
+    p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.DEVNULL,
+                         **({"creationflags": subprocess.CREATE_NO_WINDOW} if windows else {"start_new_session": True}))
+    _running.add(p)
+    try:
+        if _closed.is_set():  # it closed while this one started
+            raise OSError("the page is closed")
+        p.wait(CARD)
+    except BaseException:
+        _end(p)
+        raise
+    finally:
+        _running.discard(p)
+
+
 def cards(cfg: dict) -> list:
     """Where each line of work stands against its goal. A card is a command of the user's own (config "cards"), run now:
     a written one is stale by the time it is read. One that fails says so; its last answer is not kept."""
@@ -904,9 +949,7 @@ def cards(cfg: dict) -> list:
         got = None
         try:
             with tempfile.TemporaryFile() as said:  # not a pipe: on Windows a child of the card would hold it open
-                subprocess.run([os.path.expanduser(str(a)) for a in row["cmd"]], cwd=row.get("cwd") or None, timeout=CARD,
-                               stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.DEVNULL,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                _run_card([os.path.expanduser(str(a)) for a in row["cmd"]], row.get("cwd") or None, said)
                 said.seek(0)
                 got = _card(json.loads(said.read().decode("utf-8", "replace")))
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -917,13 +960,18 @@ def cards(cfg: dict) -> list:
 
 def _card(said) -> dict | None:
     """What the page can draw of a card: text where it wants text, a list where it wants a list. None without `where`."""
-    text = lambda v: "" if v is None else str(v)
-    lines = lambda v: [text(x) for x in (v if isinstance(v, list) else [v]) if x not in (None, "")]
+    nothing = lambda v: v is None or v is False or v in ("", [], {})
+    text = lambda v: "" if nothing(v) else str(v)
+    lines = lambda v: [text(x) for x in (v if isinstance(v, list) else [v]) if not nothing(x)]
     said = said if isinstance(said, dict) else {}
     where = said.get("where") if isinstance(said.get("where"), list) else []
-    where = [{"what": text(w.get("what")), "is": text(w.get("is"))} for w in where if isinstance(w, dict)]
+    seen = lambda v: "" if v is None else str(v)  # a measured false is an answer
+    where = [{"what": seen(w.get("what")), "is": seen(w.get("is"))} for w in where if isinstance(w, dict)]
     new = said.get("changed") if isinstance(said.get("changed"), dict) else {}
-    count = new.get("count") if isinstance(new.get("count"), int) else 0
+    try:
+        count = int(new.get("count") or 0)  # "7" and 7.0 are seven
+    except (TypeError, ValueError, OverflowError):
+        count = 0
     return {**{k: text(said.get(k)) for k in ("name", "at", "goal", "next", "next_at")}, "where": where,
             "changed": {"count": count, "last": lines(new.get("last"))}, "blocked": lines(said.get("blocked")),
             "yours": lines(said.get("yours"))} if where else None

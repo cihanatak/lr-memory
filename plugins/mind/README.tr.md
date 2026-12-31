@@ -87,7 +87,7 @@ Yeni bir makinede her amaç ölçülmedi görünür. Sayfa durum tahmin etmez; b
 `~/.claude/mind/config.json` (ya da `--config DOSYA`); bütün anahtarlar isteğe bağlıdır. Örnek ve anahtarların tam listesi [İngilizce README](README.md#configuration) içinde. Önemli olanlar:
 
 - **`outside`**, `{"folders": […], "sessions": […]}` biçiminde bir JSON dosyasını gösterir: hiçbir okuyucunun açmayacağı proje klasörleri ve oturum kimlikleri. Bu kayıtlar açılmadan, adından atlanır.
-- **`cards`**, sayfa yapılırken çalışan kendi komutlarınızdır (her birine 10 saniye) ve sayfanın başında durur. Her komut, bir işin hedefe göre nerede olduğunu söyleyen bir JSON nesnesi basar; alanları İngilizce README'de. Ölçülemeyen kart bunu söyler, son cevabı onun yerine gösterilmez.
+- **`cards`**, sayfa yapılırken çalışan kendi komutlarınızdır (her birine 10 saniye; sonra başlattığı her şeyle birlikte kapatılır) ve sayfanın başında durur. Her komut, bir işin hedefe göre nerede olduğunu söyleyen bir JSON nesnesi basar; alanları İngilizce README'de. Ölçülemeyen kart bunu söyler, son cevabı onun yerine gösterilmez.
 - **`exclude_logs`**, hiç okunmayacak günlükleri listeler (`.jsonl` uzantısı olmadan).
 - **`probe_rules`**, çalışıyor mu diye bilerek çiğnediğiniz `guard` kurallarının adlarını listeler; o satırlar durdurulmuş yazma sayılmaz. **`idle_skip`**, `ended` günlüğünde size yararı olmayan sebepleri listeler (örneğin bir kancanın iş bulamayan kendi yoklaması).
 - **`health_url`** yalnız localhost adresiyse, iki saniyelik tek bir istekle sorulur.

@@ -117,7 +117,7 @@ def search(path: Path, before: int, pattern: str, megabytes: float = 40) -> tupl
             m = rx.search(text or "")
             if m:
                 said = m.group()  # a written file is one line of JSON: "a.*b" may match all of it
-                said = said if len(said) <= 2 * SPAN[1] else f"{said[:SPAN[1]]} [...] {said[-SPAN[1]:]}"
+                said = said if len(said) <= 2 * SPAN[1] else f"{said[:SPAN[1]]} ... {said[-SPAN[1]:]}"
                 cut = (text[max(0, m.start() - SPAN[0]):m.start()] + said + text[m.end():m.end() + SPAN[1]]).replace("\n", " / ")
                 hits.append(f"{at} {str(row.get('timestamp', ''))[:16]} [{kind}] ...{cut}...")
     return len(hits), hits[-SHOWN:]
@@ -204,7 +204,8 @@ def backed(problem: dict, path: Path, before: int) -> bool:
 
     def flat(x: str) -> str:
         return re.sub(r"[\s/*`\"'\\]+", " ", x).strip().lower()
-    pieces = [flat(p) for p in re.split(r"\u2026|\.\.\.", str(problem.get("record") or ""))]
+    # a quote may leave words out, and the search shows a long match that way
+    pieces = [flat(p) for p in re.split(r"\[?(?:\u2026|\.\.\.)\]?", str(problem.get("record") or ""))]
     return any(len(p) >= 12 and p in flat(row) for p in pieces)
 
 
@@ -382,16 +383,22 @@ def due(a: dict, state: dict) -> bool:
         return False
     if a["at"] == state.get("at") and time.time() - state.get("looked", 0) < GAP:
         return False
-    return state.get("wait", 0) < time.time()
+    return True
 
 
 def hook() -> int:
     """The Stop hook that runs in the background (hooks.json: asyncRewake). Code 2 wakes the conversation."""
     if common.setting("refute", "off") != "on":
         return 0
-    for name in ("SIGTERM", "SIGHUP"):  # ended meanwhile: clean up and end the reader too
+    asked = []
+
+    def ended(number, _):  # meanwhile: clean up and end the reader too, once, undisturbed by the next signal
+        if not asked:
+            asked.append(number)
+            sys.exit(128 + number)
+    for name in ("SIGTERM", "SIGHUP"):
         if os.name != "nt" and hasattr(signal, name):
-            signal.signal(getattr(signal, name), lambda n, _: sys.exit(128 + n))
+            signal.signal(getattr(signal, name), ended)
     try:
         data = common.read_input()
         sid = str(data.get("session_id", ""))
@@ -418,6 +425,10 @@ def look(sid: str, path: Path) -> int:
     if not found or not due(found[-1], state):
         return 0
     a = found[-1]
+    if state.get("wait", 0) >= time.time():  # nobody asks before the limit is over; the answer still counts as not read,
+        common.save_state(own, {**state, "before": a["before"]})  # once, and what the turn says later is read as ever
+        common.log("refute", {"session": sid, "limited": "waiting"})
+        return 0
     common.save_state(own, {**state, "at": a["at"], "before": a["before"], "looked": time.time()})
     began = time.time()
     try:
@@ -426,7 +437,7 @@ def look(sid: str, path: Path) -> int:
         common.save_state(own, {**common.load_state(own), "wait": time.time() + GAP})
         common.log("refute", {"session": sid, "limited": str(e)})
         return 0
-    except Exception as e:  # not read is not the same as clean: the mind panel counts these rows
+    except (Exception, SystemExit) as e:  # not read is not the same as clean: the mind panel counts these rows
         common.log("refute", {"session": sid, "event": "error", "why": type(e).__name__})
         raise
     said = [p for p in got.get("problems") or [] if isinstance(p, dict)]

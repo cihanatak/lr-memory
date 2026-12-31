@@ -22,7 +22,10 @@ def evidence(a: argparse.Namespace) -> int:
     try:
         if a.act == "search":
             n, hits = refute.search(path, a.before, a.what, a.megabytes)
-            text = "\n".join([f"{n} matches, the newest {len(hits)}:", *hits])
+            listed = lambda: "\n".join([f"{n} matches, the newest {len(hits)}:", *hits])
+            while left is not None and len(hits) > 1 and len(listed()) > left:
+                del hits[0]  # the share ends here: the newest are kept, and the count says how many
+            text = listed()
         elif int(a.what) < a.before:
             text = refute.read_row(path, int(a.what))[:refute.LONG]
         else:

@@ -74,7 +74,7 @@ def read_input() -> dict:
 
 def say(text: str) -> None:
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a record cut within an emoji is still read
     except (AttributeError, ValueError):
         pass
     print(text)

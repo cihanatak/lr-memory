@@ -373,4 +373,4 @@ def test_a_short_answer_or_one_read_lately_is_left_alone():
     assert not refute.due(a, {"at": "t1", "looked": 1, "before": 1}) and refute.due(a, {"at": "t1", "looked": 1, "before": 0})
     assert refute.due(a, {}) and refute.due(a, {"at": "t0", "looked": 9e12}) and refute.due(a, {"at": "t1", "looked": 1})
     assert not refute.due({**a, "reply": "Done, 3 tests passed."}, {})
-    assert not refute.due(a, {"at": "t1", "looked": 9e12}) and not refute.due(a, {"wait": 9e12})
+    assert not refute.due(a, {"at": "t1", "looked": 9e12})

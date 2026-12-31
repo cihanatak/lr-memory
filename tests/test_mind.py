@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -481,6 +482,46 @@ def test_outside_list_and_exclude_logs(lay):
     assert not any("brevity" in s["path"] for s in d["sources"])
     cache = (tmp / "mind" / "cache.json").read_text(encoding="utf-8")
     assert "secret" not in cache and "deadbeef" not in cache
+
+
+def test_a_card_past_its_time_is_ended_with_all_it_started(lay, monkeypatch, tmp_path):
+    """An open page measures again every minute; what a stalled card had started stayed behind each time."""
+    monkeypatch.setattr(collect, "CARD", 2)
+    alive = tmp_path / "alive.txt"
+    child = f"import time\nwhile True:\n    open({str(alive)!r}, 'a').write('.')\n    time.sleep(0.1)"
+    lay[1]["cards"] = [{"name": "w", "cmd": [sys.executable, "-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"]}]
+    assert collect.cards(lay[1]) == [{"name": "w", "failed": True}]
+    time.sleep(0.5)
+    seen = alive.stat().st_size
+    time.sleep(0.7)
+    assert seen and alive.stat().st_size == seen
+
+
+def test_a_page_that_closes_ends_the_card_that_runs(lay, monkeypatch, tmp_path):
+    monkeypatch.setattr(collect, "_closed", threading.Event())
+    alive = tmp_path / "alive.txt"
+    code = f"import time\nwhile True:\n    open({str(alive)!r}, 'a').write('.')\n    time.sleep(0.1)"
+    lay[1]["cards"] = [{"name": "w", "cmd": [sys.executable, "-c", code]}, {"name": "next", "cmd": [sys.executable, "-c", code]}]
+    got = []
+    t = threading.Thread(target=lambda: got.append(collect.cards(lay[1])))
+    t.start()
+    for _ in range(100):
+        if alive.exists() and alive.stat().st_size:
+            break
+        time.sleep(0.05)
+    collect.end_cards()
+    t.join(8)
+    seen = alive.stat().st_size
+    time.sleep(0.5)
+    assert seen and alive.stat().st_size == seen and [c["failed"] for c in got[0]] == [True, True] and not collect._running
+
+
+def test_a_card_that_says_nothing_is_in_the_way_shows_nothing(lay):
+    said = {"name": "w", "where": [{"what": "files", "is": 0}, {"what": "backup finished", "is": False}], "blocked": False, "yours": {}, "next": False, "changed": {"count": "7", "last": ["a"]}}
+    ask = lambda x: collect._card(x)
+    got = ask(said)
+    assert (got["blocked"], got["yours"], got["next"], got["changed"]["count"], [w["is"] for w in got["where"]]) == ([], [], "", 7, ["0", "False"])
+    assert [ask({**said, "changed": {"count": c}})["changed"]["count"] for c in (7.0, "many", None, [1], float("inf"))] == [7, 0, 0, 0, 0]
 
 
 def test_missing_sources_and_no_scorecard(tmp_path):

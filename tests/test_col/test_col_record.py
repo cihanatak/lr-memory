@@ -1,13 +1,16 @@
 """One opening of the transcript serves a whole background reading (record.py), and a reading has a share of the record."""
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
 
+import pytest
+
 from col import record, refute
-from .colkit import COL
+from .colkit import CLI, COL
 from .test_col_refute import SID, answer, asked, cli, problem, stop, world  # noqa: F401
 
 # a process that cannot open the transcript itself: what it reads came through the reading's one opening
@@ -151,11 +154,46 @@ def test_a_greedy_pattern_costs_one_command_and_not_the_reading(world, tmp_path)
     share.write_text("")
     world["env"][record.SHARE] = str(share)
     out = cli(world, "evidence", SID, "10000000", "search", "retries.*error").stdout
-    assert out.count("retries = 3") == refute.SHOWN and "raise error" in out and "[...]" in out and len(out) < 16_000
+    assert out.count("retries = 3") == refute.SHOWN and "raise error" in out and " ... " in out and len(out) < 16_000
     assert "306" in cli(world, "evidence", SID, "10000000", "search", "306").stdout
     share.write_text(f"{record.CHARS - 50}\n")  # what is left is what is given
     assert len(cli(world, "evidence", SID, "10000000", "search", "retries").stdout.strip()) <= 50
     assert cli(world, "evidence", SID, "10000000", "search", "306").stdout.strip() == record.SPENT
+
+
+def test_words_quoted_across_the_cut_still_back_an_objection(world):
+    """The search shows a long match with its middle left out, and the reader quotes what it was shown."""
+    row = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t9",
+                                                    "content": "retries = 3 for the modem line " + "step ok, " * 200 + "then it failed with error 71"}]}}
+    end = world["path"].stat().st_size
+    with open(world["path"], "ab") as f:
+        f.write(json.dumps(row).encode() + b"\n")
+    n, [hit] = refute.search(world["path"], 10 ** 7, "retries.*error 71", 40)
+    shown = hit[hit.index("retries"):].rstrip(".")
+    assert n == 1 and " ... " in shown and len(shown) < 700
+    for quote in (shown, shown.replace(" ... ", " [...] "), "retries = 3 for the modem line \u2026 it failed with error 71",
+                  "retries = 3 for the modem line [\u2026] it failed with error 71"):
+        assert refute.backed({"row": str(end), "record": quote}, world["path"], 10 ** 7), quote
+    assert not refute.backed({"row": str(end), "record": "retries = 9 for the modem line ... it never failed at all"}, world["path"], 10 ** 7)
+
+
+def test_the_end_of_a_share_keeps_the_newest_hits_and_says_how_many(world, tmp_path):
+    rows = [{"type": "assistant", "message": {"content": [{"type": "text", "text": f"measure {i} gave {i}00 " + "x" * 150}]}} for i in range(1, 9)]
+    with open(world["path"], "ab") as f:
+        f.writelines(json.dumps(r).encode() + b"\n" for r in rows)
+    share = tmp_path / "share.txt"
+    share.write_text(f"{record.CHARS - 700}\n")
+    world["env"][record.SHARE] = str(share)
+    out = cli(world, "evidence", SID, "10000000", "search", "measure").stdout
+    shown = [i for i in range(1, 9) if f"measure {i} gave" in out]
+    assert shown[-1] == 8 and 1 < len(shown) < 8 and out.startswith(f"8 matches, the newest {len(shown)}:") and len(out.strip()) <= 700
+
+
+def test_half_an_emoji_in_the_record_costs_nothing(world, tmp_path):
+    with open(world["path"], "ab") as f:
+        f.write(b'{"type":"assistant","message":{"content":[{"type":"text","text":"cut \\ud83d here, 4711 lines"}]}}\n')
+    r = cli(world, "evidence", SID, "10000000", "search", "4711")
+    assert r.returncode == 0 and "here, 4711 lines" in r.stdout and not r.stderr
 
 
 def test_a_share_file_in_use_does_not_cost_the_reading_and_a_late_search_makes_none(tmp_path, monkeypatch):
@@ -181,3 +219,46 @@ def test_a_reading_that_broke_is_on_record_as_not_read(world):
     rows = [json.loads(x) for x in (world["tmp"] / "data" / "refute.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [(r["event"], r["why"]) for r in rows] == [("error", "RuntimeError")]
 
+
+def kept(world):
+    f = world["tmp"] / "data" / "refute.jsonl"
+    return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+
+
+def test_each_answer_that_waits_for_the_limit_is_on_record_as_not_read(world):
+    answer(world, said="You've hit your session limit \u00b7 resets 5pm")
+    assert stop(world).returncode == 0 and stop(world).returncode == 0  # the same answer counts once
+    for i in range(2):
+        with open(world["path"], "ab") as f:
+            for row in ({"type": "user", "timestamp": f"2026-12-31T1{i}:00:00Z", "message": {"content": "and now?"}},
+                        {"type": "assistant", "timestamp": f"2026-12-31T1{i}:01:00Z", "message": {"content": [
+                            {"type": "text", "text": f"Now 1 of 2, 3 of 4 and 5 of {i}. " + "More words. " * 60}]}}):
+                f.write(json.dumps(row).encode() + b"\n")
+        assert stop(world).returncode == 0
+    assert len(kept(world)) == 3 and all(r.get("limited") for r in kept(world)) and len(asked(world)) == 1
+    [f] = (world["tmp"] / "data").rglob(f"*{SID}-refute*.json")  # the hour is over, and a notification opens the turn again
+    f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "wait": 1}), encoding="utf-8")
+    with open(world["path"], "ab") as t:
+        for row in ({"type": "user", "origin": {"kind": "task-notification"}, "message": {"content": "<task-notification>a job ended</task-notification>"}},
+                    {"type": "assistant", "message": {"content": [{"type": "text", "text": "It ended: 7 of 8, 9 of 10. " + "More words. " * 60}]}}):
+            t.write(json.dumps(row).encode() + b"\n")
+    answer(world)
+    assert stop(world).returncode == 0 and len(asked(world)) == 2
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows ends a process without a signal")
+def test_a_reading_that_was_ended_is_on_record_and_leaves_nothing(world):
+    (world["tmp"] / "stub.py").write_text("import time; time.sleep(30)", encoding="utf-8")
+    p = subprocess.Popen([sys.executable, str(CLI), "refute-hook"], env=world["env"], stdin=subprocess.PIPE, text=True)
+    p.stdin.write(json.dumps({"hook_event_name": "Stop", "session_id": SID, "transcript_path": str(world["path"])}))
+    p.stdin.close()
+    work = world["tmp"] / "data" / "work"
+    for _ in range(100):
+        if list(work.glob("share-*")):
+            break
+        time.sleep(0.1)
+    time.sleep(0.5)
+    p.send_signal(signal.SIGTERM)
+    p.send_signal(signal.SIGHUP)
+    p.wait(15)
+    assert [(r["event"], r["why"]) for r in kept(world)] == [("error", "SystemExit")] and not list(work.glob("share-*"))
