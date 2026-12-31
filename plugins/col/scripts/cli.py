@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from col import __version__, common, hooks, refute, report  # noqa: E402
+from col import __version__, common, hooks, record, refute, report  # noqa: E402
 
 
 def evidence(a: argparse.Namespace) -> int:
@@ -15,18 +15,27 @@ def evidence(a: argparse.Namespace) -> int:
     if not path:
         common.say("no record of this session was found")
         return 1
+    left = record.share_left()
+    if left == 0:
+        common.say(record.SPENT)
+        return 0
     try:
         if a.act == "search":
             n, hits = refute.search(path, a.before, a.what, a.megabytes)
-            common.say("\n".join([f"{n} matches, the newest {len(hits)}:", *hits]))
+            text = "\n".join([f"{n} matches, the newest {len(hits)}:", *hits])
         elif int(a.what) < a.before:
-            common.say(refute.read_row(path, int(a.what))[:refute.LONG])
+            text = refute.read_row(path, int(a.what))[:refute.LONG]
         else:
+            record.share_take(1)
             common.say("that row comes after the answer")
             return 1
     except (ValueError, OSError, refute.re.error) as e:
+        record.share_take(1)  # a command that failed was a command
         common.say(f"{type(e).__name__}: {e}")
         return 1
+    text = text[:left]  # all of it when there is no limit
+    record.share_take(len(text))
+    common.say(text)
     return 0
 
 

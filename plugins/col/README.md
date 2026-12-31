@@ -16,6 +16,8 @@ COL brings the outside signal.
 
 With `COL_REFUTE=on` it runs by itself in the background, after each answer of 60 words and four numbers or more. An objection counts only when the row it cites is in the record and holds the words it quotes. One that would change a decision wakes Claude, which checks it and writes you a short correction. One that only misleads does not interrupt: Claude gets it with your next message and, if it is right, adds the correction to that reply. On 30 answers of the author's, waking for every objection would have interrupted 25 times; this rule 7 times, each time with at least one objection that the judges upheld. It starts `claude -p` with your own login and spends your tokens, so it is off until you turn it on.
 
+A background reading opens the transcript once, however often the reader searches it. Some virus scanners read a file through when it is opened after a write; on the author's PC that took 107 to 123 seconds for a 139 MB transcript, and the reader used to open it for every search. A reading is also given at most 14 commands and 80,000 characters of the record, because everything a reader has seen is read again with each command. The one answer that was read both ways cost 1.22 million tokens without this limit and 0.18 million with it; the reader raised 3 objections the first time and 4 the second, 1 of them the same.
+
 The rest needs no model:
 
 1. **A claim check whenever Claude stops.** COL reads the last message and checks each claim it can:

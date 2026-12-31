@@ -16,6 +16,8 @@ COL o dış işareti getirir.
 
 `COL_REFUTE=on` ile 60 sözcük ve dört sayıdan uzun her cevaptan sonra arka planda kendiliğinden çalışır. Bir itiraz, ancak gösterdiği satır kayıtta varsa ve alıntıladığı sözleri taşıyorsa sayılır. Kararı değiştirebilecek bir itiraz Claude'u uyandırır; Claude yoklar ve size kısa bir düzeltme yazar. Yalnız yanıltan bir itiraz araya girmez: Claude onu sonraki mesajınızla birlikte alır, haklıysa düzeltmeyi o cevaba ekler. Yazarın 30 cevabında her itirazda uyandırmak 25 kez araya girerdi; bu kural 7 kez giriyor ve her birinde hakemlerin haklı bulduğu en az bir itiraz var. Sizin oturumunuzla `claude -p` başlatır ve sizin tokenınızı harcar, bu yüzden siz açana kadar kapalıdır.
 
+Arka plandaki bir okuma, okuyucu kaç kez ararsa arasın kaydı bir kez açar. Bazı virüs tarayıcıları, yazıldıktan sonra açılan dosyayı baştan okur; yazarın bilgisayarında bu, 139 MB'lık bir kayıtta 107 ile 123 saniye sürdü ve okuyucu dosyayı her aramada yeniden açıyordu. Bir okumaya ayrıca kayıttan en çok 14 komut ve 80.000 karakter verilir, çünkü okuyucunun gördüğü her şey her komutta yeniden okunur. İki biçimde de okunan tek cevap bu sınır olmadan 1,22 milyon, sınırla 0,18 milyon token tuttu; okuyucu ilkinde 3, ikincisinde 4 itiraz yazdı, 1'i ortaktı.
+
 Geri kalanı model istemez:
 
 1. **Claude her durduğunda iddia kontrolü.** COL son mesajı okur ve denetleyebildiği her iddiaya bakar:

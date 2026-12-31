@@ -21,13 +21,14 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
 
-from col import common
+from col import common, record
 
 WORDS, NUMBERS = 60, 4
 SHOWN, SPAN, LONG = 14, (160, 220), 6000
@@ -91,7 +92,7 @@ def parts(row: dict):
 
 def rows(path: Path, start: int, end: int, longest: float = 3_000_000):
     """(byte, row) for the rows that begin in [start, end). A longer one holds an image, which a search has no use for."""
-    with open(path, "rb") as f:
+    with record.opened(path) as f:
         f.seek(start)
         pos = start + (len(f.readline()) if start else 0)
         while pos < end:
@@ -115,13 +116,15 @@ def search(path: Path, before: int, pattern: str, megabytes: float = 40) -> tupl
         for kind, text in parts(row):
             m = rx.search(text or "")
             if m:
-                cut = text[max(0, m.start() - SPAN[0]):m.end() + SPAN[1]].replace("\n", " / ")
+                said = m.group()  # a written file is one line of JSON: "a.*b" may match all of it
+                said = said if len(said) <= 2 * SPAN[1] else f"{said[:SPAN[1]]} [...] {said[-SPAN[1]:]}"
+                cut = (text[max(0, m.start() - SPAN[0]):m.start()] + said + text[m.end():m.end() + SPAN[1]]).replace("\n", " / ")
                 hits.append(f"{at} {str(row.get('timestamp', ''))[:16]} [{kind}] ...{cut}...")
     return len(hits), hits[-SHOWN:]
 
 
 def read_row(path: Path, at: int) -> str:
-    with open(path, "rb") as f:
+    with record.opened(path) as f:
         f.seek(at)
         return "\n".join(f"[{k}] {x}" for k, x in parts(json.loads(f.readline())))
 
@@ -223,8 +226,9 @@ def ask(sid: str, a: dict) -> dict:
     work = common.DATA / "work"  # an empty folder: no project settings, CLAUDE.md or memory of any project
     work.mkdir(parents=True, exist_ok=True)
     # an @path in the text would make the CLI attach that file; a full-width at sign reads the same and does not
-    r = subprocess.run(cmd, cwd=work, env=env, input=prompt(sid, a).replace("@", "\uff20"), capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", timeout=840)
+    with record.share(work) as share:
+        r = subprocess.run(cmd, cwd=work, env={**env, record.SHARE: str(share)}, input=prompt(sid, a).replace("@", "\uff20"),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=840)
     try:
         payload = json.loads(r.stdout)
     except ValueError:
@@ -331,7 +335,7 @@ def _claim(f: Path) -> bool:
 def fate(path: Path, mark: str, size: int) -> str:
     """What the transcript says of a wake: "came" (it opened a turn, or joined one), "queued", or "" (it never came)."""
     said = ""
-    with open(path, "rb") as t:
+    with record.opened(path) as t:
         t.seek(size if size <= path.stat().st_size else 0)
         for line in t:
             if f"{MARK} [{mark}]".encode() in line:
@@ -385,6 +389,9 @@ def hook() -> int:
     """The Stop hook that runs in the background (hooks.json: asyncRewake). Code 2 wakes the conversation."""
     if common.setting("refute", "off") != "on":
         return 0
+    for name in ("SIGTERM", "SIGHUP"):  # ended meanwhile: clean up and end the reader too
+        if os.name != "nt" and hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda n, _: sys.exit(128 + n))
     try:
         data = common.read_input()
         sid = str(data.get("session_id", ""))
@@ -392,48 +399,57 @@ def hook() -> int:
         if not sid or not path:
             return 0
         time.sleep(float(os.environ.get("COL_REFUTE_SETTLE", "1")))  # the answer's own row reaches the disk
-        try:
-            settle(sid, path)
-        except OSError as e:  # the next one asks again
-            common.log_error(e)
-        found = answers(path)
-        own = f"{sid}-refute"  # a file of its own: the other Stop hook writes the session's state at this very moment
-        state = common.load_state(own)
-        if not found or not due(found[-1], state):
-            return 0
-        a = found[-1]
-        common.save_state(own, {**state, "at": a["at"], "before": a["before"], "looked": time.time()})
-        began = time.time()
-        try:
-            got = ask(sid, a)
-        except Limited as e:
-            common.save_state(own, {**common.load_state(own), "wait": time.time() + GAP})
-            common.log("refute", {"session": sid, "limited": str(e)})
-            return 0
-        said = [p for p in got.get("problems") or [] if isinstance(p, dict)]
-        held = [p for p in said if backed(p, path, a["before"])]
-        tell = sorted((p for p in held if p.get("effect") != "minor"), key=lambda p: not wakes(p))  # the weightiest first
-        mark = uuid.uuid4().hex[:8] if any(wakes(p) for p in tell) else ""
-        if tell:
-            try:
-                keep(sid, tell, mark, path.stat().st_size)
-            except OSError as e:  # without its copy a wake is still a wake
-                common.log_error(e)
-        try:
-            common.log("refute", {"session": sid, "claims": got.get("claims"), "tokens": got["tokens"],
-                                  "seconds": round(time.time() - began), "said": len(said), "backed": len(held),
-                                  "told": len(tell), "woke": bool(mark), "problems": [{k: str(p.get(k, ""))[:240] for k in (
-                                      "kind", "effect", "quote", "correct", "row")} for p in held]})
-        except OSError as e:
-            common.log_error(e)
-        if not mark:
-            return 0
-        try:
-            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
-        print(message(tell, mark, a["reply"]), file=sys.stderr)
-        return 2
+        with record.served(path):
+            return look(sid, path)
     except Exception as e:  # a broken look wakes nobody
         common.log_error(e)
         return 0
+
+
+def look(sid: str, path: Path) -> int:
+    """Read the last answer if it is due, and say what came of it."""
+    try:
+        settle(sid, path)
+    except OSError as e:  # the next one asks again
+        common.log_error(e)
+    found = answers(path)
+    own = f"{sid}-refute"  # a file of its own: the other Stop hook writes the session's state at this very moment
+    state = common.load_state(own)
+    if not found or not due(found[-1], state):
+        return 0
+    a = found[-1]
+    common.save_state(own, {**state, "at": a["at"], "before": a["before"], "looked": time.time()})
+    began = time.time()
+    try:
+        got = ask(sid, a)
+    except Limited as e:
+        common.save_state(own, {**common.load_state(own), "wait": time.time() + GAP})
+        common.log("refute", {"session": sid, "limited": str(e)})
+        return 0
+    except Exception as e:  # not read is not the same as clean: the mind panel counts these rows
+        common.log("refute", {"session": sid, "event": "error", "why": type(e).__name__})
+        raise
+    said = [p for p in got.get("problems") or [] if isinstance(p, dict)]
+    held = [p for p in said if backed(p, path, a["before"])]
+    tell = sorted((p for p in held if p.get("effect") != "minor"), key=lambda p: not wakes(p))  # the weightiest first
+    mark = uuid.uuid4().hex[:8] if any(wakes(p) for p in tell) else ""
+    if tell:
+        try:
+            keep(sid, tell, mark, path.stat().st_size)
+        except OSError as e:  # without its copy a wake is still a wake
+            common.log_error(e)
+    try:
+        common.log("refute", {"session": sid, "claims": got.get("claims"), "tokens": got["tokens"],
+                              "seconds": round(time.time() - began), "said": len(said), "backed": len(held),
+                              "told": len(tell), "woke": bool(mark), "problems": [{k: str(p.get(k, ""))[:240] for k in (
+                                  "kind", "effect", "quote", "correct", "row")} for p in held]})
+    except OSError as e:
+        common.log_error(e)
+    if not mark:
+        return 0
+    try:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    print(message(tell, mark, a["reply"]), file=sys.stderr)
+    return 2
