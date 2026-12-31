@@ -196,6 +196,14 @@ def share_left() -> int | None:
     return max(0, CHARS - sum(given)) if len(given) < CALLS else 0
 
 
+def used(share: Path) -> int:
+    """How many commands a reading has run."""
+    try:
+        return len(share.read_text(encoding="ascii").split())
+    except (OSError, ValueError):
+        return 0
+
+
 def share_take(n: int) -> None:
     with contextlib.suppress(KeyError, OSError):
         with open(os.environ[SHARE], "r+", encoding="ascii") as f:  # a search that outlives its reading makes no new file

@@ -16,6 +16,8 @@ REPLY = ("The scan is done. Errors rose from 306 to 446 in 74 minutes, about 2 a
 STUB = '''import json, os, sys
 sys.stdin.reconfigure(encoding="utf-8")
 open(os.environ["STUB_LOG"], "a", encoding="utf-8").write(json.dumps({"argv": sys.argv[1:], "prompt": sys.stdin.read()}) + "\\n")
+if os.environ.get("COL_EVIDENCE_SHARE"):  # it searched once
+    open(os.environ["COL_EVIDENCE_SHARE"], "a").write("10\\n")
 print(open(os.environ["STUB_ANSWER"], encoding="utf-8").read())
 '''
 

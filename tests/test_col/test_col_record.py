@@ -262,3 +262,23 @@ def test_a_reading_that_was_ended_is_on_record_and_leaves_nothing(world):
     p.send_signal(signal.SIGHUP)
     p.wait(15)
     assert [(r["event"], r["why"]) for r in kept(world)] == [("error", "SystemExit")] and not list(work.glob("share-*"))
+
+
+@pytest.mark.parametrize("claims", [0, 5])
+@pytest.mark.parametrize("empty, asked_for", [(1, 2), (2, 2)])
+def test_a_reading_that_looked_at_nothing_is_asked_once_more_and_never_passes_for_clean(world, empty, asked_for, claims):
+    (world["tmp"] / "stub.py").write_text("""import json, os, sys
+sys.stdin.read()
+open(os.environ["STUB_LOG"], "a").write("{}\\n")
+if len(open(os.environ["STUB_LOG"]).readlines()) <= int(os.environ["STUB_EMPTY"]):
+    print(json.dumps({"structured_output": {"claims": int(os.environ["STUB_CLAIMS"]), "problems": []}, "usage": {"input_tokens": 9}}))
+else:
+    open(os.environ["COL_EVIDENCE_SHARE"], "a").write("10\\n")
+    print(open(os.environ["STUB_ANSWER"], encoding="utf-8").read())
+""", encoding="utf-8")
+    world["env"].update(STUB_EMPTY=str(empty), STUB_CLAIMS=str(claims))
+    answer(world, problem(world))
+    assert stop(world).returncode == (2 if empty == 1 else 0) and len(asked(world)) == asked_for
+    [row] = kept(world)
+    assert row.get("event") == ("error" if empty == 2 else None) and row.get("claims") == (6 if empty == 1 else None)
+    assert empty == 2 or row["tokens"] == 19  # the empty one was paid for too

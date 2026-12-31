@@ -214,6 +214,18 @@ class Limited(RuntimeError):
 
 
 def ask(sid: str, a: dict) -> dict:
+    """The reading. Of the first 82 of the author's own reader, which this one follows, 6 ended at once without a search,
+    and passed for a clean answer: such a one is asked once more, and then it counts as not read."""
+    end, lost = time.time() + 840, 0
+    for _ in range(2):
+        got = _ask(sid, a, end - time.time())
+        if got["searched"]:
+            return {**got, "tokens": got["tokens"] + lost}
+        lost += got["tokens"]
+    raise RuntimeError("the reader searched nothing")
+
+
+def _ask(sid: str, a: dict, seconds: float) -> dict:
     raw = os.environ.get("COL_CLAUDE", "").strip()
     if not raw and os.environ.get("PYTEST_CURRENT_TEST"):
         raise RuntimeError("refusing to start a real claude under pytest; set COL_CLAUDE")
@@ -229,7 +241,8 @@ def ask(sid: str, a: dict) -> dict:
     # an @path in the text would make the CLI attach that file; a full-width at sign reads the same and does not
     with record.share(work) as share:
         r = subprocess.run(cmd, cwd=work, env={**env, record.SHARE: str(share)}, input=prompt(sid, a).replace("@", "\uff20"),
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=840)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=seconds)
+        searched = record.used(share) > 0
     try:
         payload = json.loads(r.stdout)
     except ValueError:
@@ -242,7 +255,7 @@ def ask(sid: str, a: dict) -> dict:
         raise RuntimeError(f"no structure in the answer: {said[:200]}")
     data = json.loads(json.dumps(data, ensure_ascii=False).encode("utf-8", "replace"))  # half an emoji stops no wake
     usage = payload.get("usage") or {}
-    return {**data, "tokens": sum(int(usage.get(k) or 0) for k in USAGE)}
+    return {**data, "tokens": sum(int(usage.get(k) or 0) for k in USAGE), "searched": searched}
 
 
 def wakes(problem: dict) -> bool:
