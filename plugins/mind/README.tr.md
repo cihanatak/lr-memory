@@ -6,11 +6,13 @@
 
 Claude Code üstündeki Living Runtime katmanı için tek bir yerel sayfa: LR Memory (hafıza), COL (öz denetim) ve scnc (sebep bulma). Tek bir soruya cevap verir: **bunun bana bir faydası var mı?** Yukarıdan aşağıya:
 
+- **İşiniz nerede duruyor**, sayfaya bir kart verirseniz: sayfa yapılırken onu ölçen, sizin yazdığınız bir komut (aşağıda `cards`). Kart yoksa sayfa bir sonraki bölümle başlar.
 - **Sizin için ne yaptı**, son 7 günde, 30 günde ya da baştan beri; her olay bir satır, metni ve geldiği dosyayla:
   - LR Memory: geçmişten bulunan bir cevap, sözünüzden yazılan bir kural ya da bilgi, bir olaydan yazılan ders.
   - COL: okuyucusunun itiraz ettiği bir cümle (yazarın sınamasında 56 itirazın 40'ı haklıydı), kanıtsız olduğu anlaşılan ve durdurulan bir iddia, kimsenin bakmadığı bir ekran, commit'e girmeden durdurulan bir anahtar.
   - scnc: bir deneyin elediği sebep; düzeltme tutmayınca COL başka sebep sorduktan sonra geçen denetim. Kaç kez sorduğu altında sayı olarak durur.
   - Kendi kancalarınız, bir `data` klasörüne şu günlükleri yazıyorsa (yazarınkiler yazıyor): `promises` (gününde ya da geç hatırlatılan söz), `resume` (kullanım sınırından sonra yeniden başlatılan iş), `ended` (gereksiz görev koşuları), `guard`, `brevity`, `language`.
+- **Söylediği doğru muydu**, COL'un okuyucusu arka planda çalışıyorsa: kaç cevap okundu, kaçında yanıltan cümle vardı, kaçı taslakta yakalandı (taslağı okutan kancalarda) ve kaçı okunmadı. Kimsenin okumadığı cevap temiz sayılmaz.
 - **Fark ölçüldü mü**, her parçayla ve onsuz. Bunlar yazarın sınamalarıdır ve öyle yazılır; fark göstermeyen de listededir.
 - **Asistanı ne sıklıkta düzelttiniz**, 100 mesajda, hafta hafta; gece raporları `messages` ve `corrections` sayıyorsa. Yazarınki sayar, LR Memory'ninki saymaz; o zaman grafik çıkmaz.
 - **Henüz işe yaramayanlar**, karnenizden.
@@ -85,6 +87,7 @@ Yeni bir makinede her amaç ölçülmedi görünür. Sayfa durum tahmin etmez; b
 `~/.claude/mind/config.json` (ya da `--config DOSYA`); bütün anahtarlar isteğe bağlıdır. Örnek ve anahtarların tam listesi [İngilizce README](README.md#configuration) içinde. Önemli olanlar:
 
 - **`outside`**, `{"folders": […], "sessions": […]}` biçiminde bir JSON dosyasını gösterir: hiçbir okuyucunun açmayacağı proje klasörleri ve oturum kimlikleri. Bu kayıtlar açılmadan, adından atlanır.
+- **`cards`**, sayfa yapılırken çalışan kendi komutlarınızdır (her birine 10 saniye) ve sayfanın başında durur. Her komut, bir işin hedefe göre nerede olduğunu söyleyen bir JSON nesnesi basar; alanları İngilizce README'de. Ölçülemeyen kart bunu söyler, son cevabı onun yerine gösterilmez.
 - **`exclude_logs`**, hiç okunmayacak günlükleri listeler (`.jsonl` uzantısı olmadan).
 - **`probe_rules`**, çalışıyor mu diye bilerek çiğnediğiniz `guard` kurallarının adlarını listeler; o satırlar durdurulmuş yazma sayılmaz. **`idle_skip`**, `ended` günlüğünde size yararı olmayan sebepleri listeler (örneğin bir kancanın iş bulamayan kendi yoklaması).
 - **`health_url`** yalnız localhost adresiyse, iki saniyelik tek bir istekle sorulur.

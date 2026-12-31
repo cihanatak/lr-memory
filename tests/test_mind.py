@@ -318,6 +318,22 @@ def test_a_slow_card_does_not_hold_the_page(lay, monkeypatch):
     assert collect.cards(lay[1]) == [{"name": "slow", "failed": True}] and time.time() - began < 8
 
 
+def test_a_card_written_loosely_is_drawn_all_the_same(lay):
+    said = {"name": "w", "where": [{"what": "left", "is": 3}, "odd"], "blocked": "a review", "yours": None, "changed": {"count": 2, "last": "one"}}
+    lay[1]["cards"] = [{"name": "w", "cmd": [sys.executable, "-c", f"print({json.dumps(said)!r})"]}]
+    [got] = collect.cards(lay[1])
+    assert got["where"] == [{"what": "left", "is": "3"}] and (got["blocked"], got["yours"]) == (["a review"], [])
+    assert got["changed"] == {"count": 2, "last": ["one"]} and got["next"] == ""
+
+
+def test_what_a_card_starts_does_not_hold_the_page_either(lay, monkeypatch):
+    monkeypatch.setattr(collect, "CARD", 1)
+    lay[1]["cards"] = [{"name": "w", "cmd": [sys.executable, "-c", "import subprocess, sys; subprocess.run([sys.executable, '-c', "
+                                             "'import time; time.sleep(9)'])"]}]
+    began = time.time()
+    assert collect.cards(lay[1]) == [{"name": "w", "failed": True}] and time.time() - began < 6
+
+
 def test_an_answer_that_was_not_read_is_never_counted_as_clean(lay):
     """The old truth score said 1.00 in every week that had nothing to measure (2,258 rows of 2,258)."""
     tmp, cfg = lay

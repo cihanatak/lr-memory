@@ -6,11 +6,13 @@
 
 One local page for the Living Runtime layer on Claude Code: LR Memory (memory), COL (self-check) and scnc (finding causes). It answers one question: **is this of any use to me?** From top to bottom:
 
+- **Where your work stands**, if you give the page a card: a command of your own that measures it when the page is made (see `cards` below). Without one the page begins with the next part.
 - **What it did for you** in the last 7 days, 30 days, or since the start, one line per event with its text and the file it came from:
   - LR Memory: an answer found in the past, a rule or a fact written down from your words, a lesson written down after an event.
   - COL: a sentence its reader objected to (in the author's test 40 of 56 such objections were right), a claim without evidence that was stopped and turned out to be one, a screen nobody had looked at, a key kept out of a commit.
   - scnc: a cause an experiment ruled out, and a check that passed after COL had asked for another cause because a fix did not hold. How often it asked stands below, as a count.
   - Your own hooks, when they write these logs into a `data` folder, as the author's do: `promises` (brought back on the day or late), `resume` (work restarted after a usage limit), `ended` (scheduled runs that were not needed), `guard`, `brevity`, `language`.
+- **Whether what it said was true**, when COL's reader runs in the background: how many answers it read, in how many a sentence misled, how many were caught in the draft (for hooks that have a draft read), and how many were not read. An answer nobody read is never counted as clean.
 - **Whether a difference was measured**, with and without each part. These are the author's tests, labelled as such, the one that showed no difference included.
 - **How often you corrected the assistant** per 100 messages, week by week, when nightly reports count `messages` and `corrections`. The author's do; LR Memory's do not, and the chart is then left out.
 - **What does not work yet**, from your scorecard.
@@ -108,7 +110,7 @@ On a fresh machine every aim shows as not measured. The page does not guess a st
 ```
 
 - **`outside`** names a JSON file `{"folders": […], "sessions": […]}`: project folders and session ids that no reader may open. Their transcripts are skipped by name, without being opened.
-- **`cards`** are commands of your own, run when the page is made (10 seconds each); they stand first on the page. Each prints one JSON object that says where a piece of work stands against its goal: `name`, `at` (when it was measured), `goal`, `where` (a list of `{"what": …, "is": …}`), and if you like `changed` (`{"count": …, "last": […]}`), `blocked`, `next`, `next_at` and `yours`. A card that fails says that it could not be measured; its last answer is not shown in its place.
+- **`cards`** are commands of your own, run when the page is made (10 seconds each); they stand first on the page. Each prints one JSON object that says where a piece of work stands against its goal: `name`, `at` (when it was measured), `goal`, `where` (a list of `{"what": …, "is": …}`), and if you like `changed` (`{"count": …, "last": […]}`, the commits of the last 24 hours), `blocked` and `yours` (each one text or a list of them), `next` and `next_at` (the day it was written). A card that fails says that it could not be measured; its last answer is not shown in its place.
 - **`exclude_logs`** lists logs (file names without `.jsonl`) that are never read.
 - **`probe_rules`** lists the rules in a `guard` log you tripped on purpose to see whether they work; those rows are not counted as writes that were stopped. **`idle_skip`** lists reasons in an `ended` log that are no help to you, such as a hook's own check that found nothing to do.
 - **`health_url`** is asked once, with a two-second timeout, and only if it is a localhost address.

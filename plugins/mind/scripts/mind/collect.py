@@ -8,6 +8,7 @@ import os
 import re
 import statistics
 import subprocess
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -902,15 +903,30 @@ def cards(cfg: dict) -> list:
             continue
         got = None
         try:
-            r = subprocess.run([os.path.expanduser(str(a)) for a in row["cmd"]], cwd=row.get("cwd") or None, timeout=CARD,
-                               stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            with tempfile.TemporaryFile() as said:  # not a pipe: on Windows a child of the card would hold it open
+                subprocess.run([os.path.expanduser(str(a)) for a in row["cmd"]], cwd=row.get("cwd") or None, timeout=CARD,
+                               stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.DEVNULL,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            got = json.loads(r.stdout)
+                said.seek(0)
+                got = _card(json.loads(said.read().decode("utf-8", "replace")))
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
-        ok = isinstance(got, dict) and isinstance(got.get("where"), list) and got["where"]
-        out.append(got if ok else {"name": str(row.get("name") or row["cmd"][-1]), "failed": True})
+        out.append(got or {"name": str(row.get("name") or row["cmd"][-1]), "failed": True})
     return out
+
+
+def _card(said) -> dict | None:
+    """What the page can draw of a card: text where it wants text, a list where it wants a list. None without `where`."""
+    text = lambda v: "" if v is None else str(v)
+    lines = lambda v: [text(x) for x in (v if isinstance(v, list) else [v]) if x not in (None, "")]
+    said = said if isinstance(said, dict) else {}
+    where = said.get("where") if isinstance(said.get("where"), list) else []
+    where = [{"what": text(w.get("what")), "is": text(w.get("is"))} for w in where if isinstance(w, dict)]
+    new = said.get("changed") if isinstance(said.get("changed"), dict) else {}
+    count = new.get("count") if isinstance(new.get("count"), int) else 0
+    return {**{k: text(said.get(k)) for k in ("name", "at", "goal", "next", "next_at")}, "where": where,
+            "changed": {"count": count, "last": lines(new.get("last"))}, "blocked": lines(said.get("blocked")),
+            "yours": lines(said.get("yours"))} if where else None
 
 
 # ---------------------------------------------------------------------------------------------------------- all
