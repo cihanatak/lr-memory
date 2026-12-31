@@ -7,12 +7,14 @@ import json
 import os
 import re
 import statistics
+import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 CACHE_VERSION = 3
+CARD = 10  # seconds a card's command has
 # copied verbatim from LR's col/after.py: what a failed shell command prints
 FAIL = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|Traceback \(most recent call last\)|^\s*(?:FAILED|ERROR)\b|"
                   r"^\w*Error: |npm ERR!|^fatal: |^Exit code [1-9]", re.M)
@@ -891,6 +893,26 @@ def health(cfg: dict) -> dict | None:
     return metric("up" if up else "down", "state", [url], how, as_of=iso(time.time()))
 
 
+def cards(cfg: dict) -> list:
+    """Where each line of work stands against its goal. A card is a command of the user's own (config "cards"), run now:
+    a written one is stale by the time it is read. One that fails says so; its last answer is not kept."""
+    out = []
+    for row in cfg.get("cards") if isinstance(cfg.get("cards"), list) else []:
+        if not isinstance(row, dict) or not isinstance(row.get("cmd"), list) or not row["cmd"]:
+            continue
+        got = None
+        try:
+            r = subprocess.run([os.path.expanduser(str(a)) for a in row["cmd"]], cwd=row.get("cwd") or None, timeout=CARD,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            got = json.loads(r.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        ok = isinstance(got, dict) and isinstance(got.get("where"), list) and got["where"]
+        out.append(got if ok else {"name": str(row.get("name") or row["cmd"][-1]), "failed": True})
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------- all
 
 def collect(cfg: dict, now: float | None = None, transcripts: bool = True) -> dict:
@@ -923,6 +945,7 @@ def collect(cfg: dict, now: float | None = None, transcripts: bool = True) -> di
                   if blind else {"active": False}),
         "config": tilde(cfg["_config_file"]) if cfg.get("_config_file") else None,
         "metrics": metrics,
+        "cards": [] if blind else cards(cfg),
         "helps": helps.collect(cfg, kept, files, recalls, blind["from"] if blind else None),
         "effects": EFFECTS,
         "logs": logs,

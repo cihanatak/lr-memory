@@ -296,6 +296,28 @@ def test_one_part_cannot_push_another_off_the_page_and_an_odd_row_costs_only_its
     render.page(collect.collect(collect.resolve(cfg))).encode("utf-8")  # nothing on the page that a file cannot hold
 
 
+def test_a_card_is_measured_when_the_page_is_made_and_a_broken_one_says_so(lay, tmp_path):
+    n = tmp_path / "n.txt"
+    good = tmp_path / "card.py"
+    good.write_text("import json, pathlib\nprint(json.dumps({'name': 'w', 'at': 'now', 'goal': 'g</script>', 'where': [{'what': 'left', "
+                    "'is': pathlib.Path(r'" + str(n) + "').read_text()}]}))", encoding="utf-8")
+    cmd = lambda *a: {"name": a[0], "cmd": [sys.executable, *map(str, a[1:])]}
+    lay[1]["cards"] = [cmd("w", good), cmd("broken", tmp_path / "none.py"), cmd("empty", "-c", "print('{}')"), {"name": "odd"}]
+    for left in ("3", "2"):
+        n.write_text(left)
+        got = collect.cards(lay[1])
+        assert got[0]["where"][0]["is"] == left
+        assert got[1:] == [{"name": "broken", "failed": True}, {"name": "empty", "failed": True}]
+    assert "g</script>" not in render.page({"cards": got})
+
+
+def test_a_slow_card_does_not_hold_the_page(lay, monkeypatch):
+    monkeypatch.setattr(collect, "CARD", 1)
+    lay[1]["cards"] = [{"name": "slow", "cmd": [sys.executable, "-c", "import time; time.sleep(20)"]}]
+    began = time.time()
+    assert collect.cards(lay[1]) == [{"name": "slow", "failed": True}] and time.time() - began < 8
+
+
 def test_an_answer_that_was_not_read_is_never_counted_as_clean(lay):
     """The old truth score said 1.00 in every week that had nothing to measure (2,258 rows of 2,258)."""
     tmp, cfg = lay

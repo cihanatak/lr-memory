@@ -18,6 +18,9 @@ TEXT = {
         "nothing": "Bu dönemde kaydı yok.", "reader0": "Bağımsız okuyucu henüz hiç cevap okumadı.",
         "hidden": "Kör pencere açık: bu tarihten sonrası gizli:", "days": "gün geç", "newest1": "Metni sayfada olan en yeni",
         "asksN": "Aynı hata yinelenince başka sebep aramasını istedi:", "broken": "Okunamayan bölüm:",
+        "card_failed": "Bu kart şu an ölçülemedi.", "card_at": "ölçüldü", "card_goal": "Hedef",
+        "card_changed": "Son 24 saat", "card_commits": "commit", "card_blocked": "Engel", "card_next": "Sıradaki",
+        "card_yours": "Senden beklenen", "card_none": "yok", "card_written": "yazıldı",
         "readerN": "Bağımsız okuyucunun bu dönemde okuduğu cevap:", "truth": "Söylediği doğru muydu?",
         "truth_note": "Bağımsız bir okuyucu, işi kapatan cevabı kayıtlarla karşılaştırır. Okunmayan cevap temiz sayılmaz.",
         "truth_of": "cevapta yanıltan cümle bulunmadı", "truth_misled": "Yanıltan cümleyle gitti",
@@ -69,6 +72,9 @@ TEXT = {
         "newest1": "Rows whose text is on the page, the newest",
         "reader0": "The independent reader has not read an answer yet.", "readerN": "Answers the independent reader read in this period:",
         "asksN": "Asked for another cause when a failure came back:", "broken": "A part that could not be read:",
+        "card_failed": "This card could not be measured now.", "card_at": "measured", "card_goal": "Goal",
+        "card_changed": "Last 24 hours", "card_commits": "commits", "card_blocked": "In the way", "card_next": "Next",
+        "card_yours": "Waits for you", "card_none": "nothing", "card_written": "written",
         "truth": "Was what it said true?",
         "truth_note": "An independent reader compares the closing answer with the records. An answer that was not read does "
                       "not count as clean.", "truth_of": "answers had no misleading sentence",
@@ -331,6 +337,17 @@ footer{margin-top:2.4rem;color:var(--dim);font-size:.8rem}
 .eff .verdict{font-size:.84rem;margin:0 0 .35rem;color:var(--dim)}
 .eff .verdict i{font-style:normal;margin-right:.3rem}
 .trend{position:relative}
+.work{margin:1.2rem 0 1.6rem}
+.work header{display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:baseline;justify-content:space-between}
+.work h2{margin:0;font-size:1.15rem;letter-spacing:0;text-transform:none;color:var(--ink)}
+.work time{color:var(--dim);font-size:.84rem}
+.work .goal{margin:.45rem 0 .9rem;max-width:56rem}
+.work dl{display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1.2rem;margin:0}
+.work dt{color:var(--dim)}
+.work dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.work dd small{display:block;color:var(--dim)}
+.work .now{padding-bottom:.9rem;margin-bottom:.9rem;border-bottom:1px solid var(--line)}
+@media (max-width:560px){.work dl{grid-template-columns:1fr;gap:.1rem}.work dd{margin-bottom:.6rem}}
 .truth .big{margin:0 0 .8rem;font-size:1.02rem}
 .truth .big b{font-size:1.9rem;font-weight:600;margin-right:.35rem;font-variant-numeric:tabular-nums}
 .truth .stack{display:flex;gap:2px;height:14px}
@@ -619,6 +636,15 @@ if(e.without!=null){var top=Math.max(e.of||0,e.without,e["with"]);[["base",e.wit
 function(r){h+='<div class="row"><b>'+(e.better==="up"?r[1]+" / "+e.of:r[1])+'</b>'+esc(L(e[r[0]]))+'</div><div class="bar" style="width:'+
 (100*r[1]/top)+'%;background:'+r[2]+'"></div>';});}
 return h+'<p class="foot">'+esc(L(e.note))+'. '+when(e.on,true)+'</p></div>';}).join("")+'</div>';}
+function work(){return (DATA.cards||[]).map(function(c){var h='<section class="panel work"><header><h2>'+esc(c.name)+'</h2>';
+if(c.failed)return h+'</header><p>'+esc(t("card_failed"))+'</p></section>';
+var row=function(k,v){return '<dt>'+esc(k)+'</dt><dd>'+v+'</dd>';},list=function(a){return (a||[]).length?a.map(esc).join("<br>"):esc(t("card_none"));};
+h+='<time>'+esc(t("card_at"))+": "+esc(c.at)+'</time></header>'+(c.goal?'<p class="goal"><b>'+esc(t("card_goal"))+':</b> '+esc(c.goal)+'</p>':"");
+h+='<dl class="now">'+c.where.map(function(w){return row(w.what,esc(w.is));}).join("")+'</dl><dl>';var n=c.changed||{};
+if(n.count)h+=row(t("card_changed"),num(n.count)+" "+esc(t("card_commits"))+'<small>'+(n.last||[]).map(esc).join("<br>")+'</small>');
+h+=row(t("card_blocked"),list(c.blocked));
+if(c.next)h+=row(t("card_next"),esc(c.next)+(c.next_at?'<small>'+esc(t("card_written"))+": "+esc(c.next_at)+'</small>':""));
+return h+row(t("card_yours"),list(c.yours))+'</dl></section>';}).join("");}
 function truth(){if(DATA.blind&&DATA.blind.active)return "";var s=since(),k={clean:0,misled:0,caught:0,unread:0};
 (DATA.helps.truth||[]).forEach(function(r){if(!s||r[0]>s)k[r[1]]++;});var read=k.clean+k.misled+k.caught,all=read+k.unread;if(!all)return "";
 var rows=[["clean","var(--works)","✓"],["caught","var(--col)","↩"],["misled","var(--fails)","✕"],["unread","#5f6f9c","?"]].filter(function(r){return k[r[0]];});
@@ -661,7 +687,7 @@ var m=DATA.metrics,hb=m.heartbeat,o=tally(),h='<header class="top"><div><div cla
 esc(t("lang"))+'</button></div></header>';
 if(DATA.blind&&DATA.blind.active)h+='<div class="band" role="note"><b>'+t("blind")+'</b>'+(L(DATA.blind.note)?": "+esc(L(DATA.blind.note)):".")+
 ' '+t("blind_opens")+': <b>'+when(DATA.blind.until,true)+'</b>.</div>';
-h+='<div class="first"><div>'+hubs(o)+'</div><div>'+parts(o)+'</div></div>'+(DATA.helps.broken.length?'<p class="small">'+
+h+=work()+'<div class="first"><div>'+hubs(o)+'</div><div>'+parts(o)+'</div></div>'+(DATA.helps.broken.length?'<p class="small">'+
 esc(t("broken"))+" "+DATA.helps.broken.map(esc).join("; ")+'</p>':"")+truth()+effects()+trend()+feed()+notyet();
 h+='<details class="deep"'+(DEEP?" open":"")+'><summary>'+esc(t("everything"))+'</summary><div class="meta" style="margin:.8rem 0"><span>'+
 t("generated")+': <b>'+when(DATA.generated)+'</b></span><span>'+t("heartbeat")+': <b>'+(hb&&hb.status==="ok"?

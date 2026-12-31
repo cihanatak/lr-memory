@@ -98,6 +98,7 @@ On a fresh machine every aim shows as not measured. The page does not guess a st
   "probe_rules": ["my-test-rule"],
   "idle_skip": ["nothing to wake"],
   "health_url": "http://127.0.0.1:8000/health",
+  "cards": [{"name": "my project", "cmd": ["python", "~/my-project/card.py"]}],
   "blind": {
     "from": "2026-11-07T01:30:00Z",
     "until": "2026-12-05T01:30:00Z",
@@ -107,6 +108,7 @@ On a fresh machine every aim shows as not measured. The page does not guess a st
 ```
 
 - **`outside`** names a JSON file `{"folders": […], "sessions": […]}`: project folders and session ids that no reader may open. Their transcripts are skipped by name, without being opened.
+- **`cards`** are commands of your own, run when the page is made (10 seconds each); they stand first on the page. Each prints one JSON object that says where a piece of work stands against its goal: `name`, `at` (when it was measured), `goal`, `where` (a list of `{"what": …, "is": …}`), and if you like `changed` (`{"count": …, "last": […]}`), `blocked`, `next`, `next_at` and `yours`. A card that fails says that it could not be measured; its last answer is not shown in its place.
 - **`exclude_logs`** lists logs (file names without `.jsonl`) that are never read.
 - **`probe_rules`** lists the rules in a `guard` log you tripped on purpose to see whether they work; those rows are not counted as writes that were stopped. **`idle_skip`** lists reasons in an `ended` log that are no help to you, such as a hook's own check that found nothing to do.
 - **`health_url`** is asked once, with a two-second timeout, and only if it is a localhost address.
