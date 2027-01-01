@@ -33,7 +33,7 @@ Geri kalanı model istemez:
    - arka plan işleri;
    - geri alınamayan adımlar: `git push`, paket yayımlama, dağıtım ya da Kaggle gönderimi gibi.
 
-   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder. Sonra Claude başka bir komutun açıklamasına `Sonuç [anahtar]: <gözlenen>` ekler; size yazdığı cevaba bu satırları koymaması söylenir. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda bir kez sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
+   Öngörü `Öngörü [anahtar]: <ne> <sayı ya da aralık> (~<süre ya da saat>)` biçimindedir; COL onu kaydeder, öngörü gerektirmeyen bir komuta yazılanı ise sonucu gelene kadar kenarda tutar. Sonra Claude başka bir komutun açıklamasına `Sonuç [anahtar]: <gözlenen>` ekler; size yazdığı cevaba bu satırları koymaması söylenir. COL ikisini sayılardan, aynı türü aynı türle karşılaştırır: süreyi süreyle, yüzdeyi yüzdeyle, bir sayımı aynı şeyin sayımıyla. İşin ne kadar sürdüğü, yalnız başka hiçbir şey karşılaştırılmadıysa belirleyicidir: 3 dakikada 34 dosya, `34 dosya (~8 dk)` öngörüsünü tutturur. Böyle bir parantezin dışındaki saniyeler ve günler ölçülen şeyin kendisi sayılır (`en yavaş sayfa 2,5 sn altında`) ve öteki sayılar gibi belirler. Kendi sayılarına aykırı biçimde tuttu ya da tutmadı diyen bir sonuç satırı çelişkili diye kaydedilir ve ikisine de sayılmaz. Bir sonucun sayısı gerçek araç çıktısında geçiyorsa sonuç kanıtlı sayılır. Bir öngörünün zamanı gelince COL sonucunu bir sonraki mesajda, altı saat sonra da bir kez daha sorar: en yeniden başlayarak, bir seferde üç tane ve yalnız son iki günün öngörülerini. Bir klasörde açılan yeni oturum, o klasörün geçmiş kaydıyla başlar.
 4. **Her commit ve push öncesinde anahtar taraması.**
    - Bir commit, kaydedeceği şeye göre değerlendirilir. Buna sahnedeki değişiklikler, `-a`'nın alacağı değişiklikler ve aynı komutta daha önce gelen bir `git add`'in sahneye koymak üzere olduğu dosyalar girer.
    - Bir push, henüz hiçbir uzak depoda olmayan commit'lere göre değerlendirilir.
@@ -91,7 +91,7 @@ Günlüğe yaz. Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
 
 **Rapor:** "COL raporu" deyin ya da `/col:report` çalıştırın. Son 30 günü gösterir:
 - iddia kontrolünün kaç biten turu okuduğu, kaçında sorun bulduğu, kaçını durdurduğu ve durdurmalara verilen cevaplardan kaçının durdurmayı kabul ettiği, kaçının itiraz ettiği (isabet ölçüsü değil, işaret);
-- öngörülerin nasıl gittiği: kaçının tuttuğu, kaçının tutmadığı, tutmayanların hangi yöne saptığı ve hangilerinin hâlâ sonuç beklediği;
+- öngörülerin nasıl gittiği: kaçının tuttuğu, kaçının tutmadığı, kaçının kendisiyle çeliştiği, tutmayanların hangi yöne saptığı ve hangilerinin hâlâ sonuç beklediği;
 - anahtar taramasının neleri durdurduğu ve kaç commit ya da push'u tam tarayamadığı.
 
 ## COL tam olarak neyi denetler
@@ -155,7 +155,7 @@ Günlüğe yaz. Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
 ```mermaid
 flowchart LR
   S["Oturum açılışı"] -->|SessionStart| R["Kurallar ve bu klasörün<br/>öngörü kaydı"]
-  U["Mesajınız"] -->|UserPromptSubmit| D["Zamanı gelen öngörüler<br/>bir kez sorulur"]
+  U["Mesajınız"] -->|UserPromptSubmit| D["Zamanı gelen öngörüler<br/>en çok iki kez sorulur"]
   B["Bash ya da PowerShell çağrısı"] -->|PreToolUse| K{"Commit'te ya da<br/>push'ta anahtar var mı?"}
   K -->|evet| X["Reddedilir: dosya, satır, tür,<br/>parmak izi; anahtar asla"]
   K -->|hayır| G{"Öngörüsüz arka plan işi ya da<br/>geri alınamayan adım mı?"}
@@ -274,7 +274,7 @@ Bağımsız okuyucu, cevabı ve baktığı satırları her oturum gibi sizin Cla
 - `inquiry.jsonl`: sorulan her soru, susturulan her test ve kontrolün nasıl bittiği. Kontrolün aracını ve dosyalarını, düşen test satırlarının da en çok 200 karakterini tutar.
 - `refute.jsonl`: her arka plan denetimi: kaç iddia, hangi cümleler tutmadı (her biri en çok 240 karakter), Claude uyandırıldı mı, kaç token.
 - `errors.log`.
-- `state/`: oturum başına küçük dosyalar, aralarında sonraki mesajınızı bekleyen itirazlar (bir hafta içinde söylenir ya da hiç söylenmez); 30 gün sonra silinir.
+- `state/`: oturum başına küçük dosyalar, aralarında sonucu beklenip kenarda tutulan öngörüler ve sonraki mesajınızı bekleyen itirazlar (bir hafta içinde söylenir ya da hiç söylenmez); 30 gün sonra silinir.
 
 COL'u kaldırmak için `/plugin uninstall col@living-runtime` çalıştırın, sonra `~/.claude/col` klasörünü silin.
 

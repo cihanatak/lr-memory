@@ -92,7 +92,8 @@ def log(name: str, record: dict) -> None:
 
 def read_log(name: str) -> list:
     try:
-        lines = (DATA / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        # a byte that is no UTF-8 costs its own row, not the log
+        lines = (DATA / f"{name}.jsonl").read_text(encoding="utf-8", errors="replace").split("\n")
     except OSError:
         return []
     out = []

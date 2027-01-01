@@ -33,7 +33,7 @@ The rest needs no model:
    - a background job;
    - a step that cannot be taken back, such as `git push`, a publish, a deploy or a Kaggle submission.
 
-   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it. Later, Claude adds `Result [key]: <observed>` to the description of another command; it is told to keep these lines out of its answer to you. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result once, at the next prompt: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
+   The prediction looks like `Prediction [key]: <what> <number or range> (~<time>)`, and COL records it; one written on a command that needs none is kept aside until its result comes. Later, Claude adds `Result [key]: <observed>` to the description of another command; it is told to keep these lines out of its answer to you. COL compares the two from the numbers, like with like: a duration with a duration, a percentage with a percentage, a count with a count of the same thing. How long the job took decides only when nothing else was compared: 34 files in 3 minutes meets `34 files (~8 min)`. Seconds outside such a bracket, and days, are read as the thing measured (`slowest page under 2.5 s`) and decide like any other number. A result line that calls itself held or missed against its own numbers is recorded as contradicted and counts as neither. A result counts as grounded only when its number appears in real tool output. When a prediction comes due, COL asks for its result at the next prompt, and once more six hours later: the newest first, three at a time, and only predictions of the last two days. A new session in a folder starts with that folder's record.
 4. **A key scan before every commit and push.**
    - A commit is judged on what it will record. That covers the staged diff, the changes `-a` picks up, and the files that a `git add` earlier in the same command is about to stage.
    - A push is judged on the commits that no remote has yet.
@@ -89,7 +89,7 @@ A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis w
 
 **The report:** ask "COL report" or run `/col:report`. It shows the last 30 days:
 - how many finished turns the claim check read, flagged and blocked, and which answers to a block admitted or disputed it (a cue, not a hit rate);
-- how the predictions did: how many held or missed, which way the misses went, and which ones still wait for a result;
+- how the predictions did: how many held, missed or contradicted themselves, which way the misses went, and which ones still wait for a result;
 - what the key scan stopped, and how many commits or pushes it could not scan in full.
 
 ## What COL checks, exactly
@@ -153,7 +153,7 @@ A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis w
 ```mermaid
 flowchart LR
   S["Session start"] -->|SessionStart| R["The rules and this folder's<br/>prediction record"]
-  U["Your message"] -->|UserPromptSubmit| D["Due predictions<br/>asked for once"]
+  U["Your message"] -->|UserPromptSubmit| D["Due predictions<br/>asked for, twice at most"]
   B["Bash or PowerShell call"] -->|PreToolUse| K{"A key in the<br/>commit or push?"}
   K -->|yes| X["Refused: file, line, kind,<br/>fingerprint, never the key"]
   K -->|no| G{"Background job or irreversible<br/>step without a prediction?"}
@@ -272,7 +272,7 @@ The independent reader sends the answer and the rows it looks up to the model, t
 - `inquiry.jsonl`: each question asked, each test made quiet, and how the check ended. It keeps the check's tool and files and up to 200 characters of the failing test lines.
 - `refute.jsonl`: each background check: how many claims, which sentences did not hold (up to 240 characters each), whether Claude was woken, the tokens.
 - `errors.log`.
-- `state/`: small files per session, among them the objections that wait for your next message (told within a week or not at all); deleted after 30 days.
+- `state/`: small files per session, among them the predictions kept aside for their result and the objections that wait for your next message (told within a week or not at all); deleted after 30 days.
 
 To remove COL, run `/plugin uninstall col@living-runtime`, then delete `~/.claude/col`.
 

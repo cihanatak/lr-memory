@@ -1,7 +1,7 @@
 {
   "name": "col",
   "displayName": "COL (Cognitive Operating Loop)",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Cognitive Operating Loop: predict, act, check. /col:refute has an independent reader check Claude's last answer against the conversation's own record. Without a model it checks what Claude says against what actually ran: a commit it names must exist, a file it cites must be on disk, a test count must appear in real test output, and an interface that changed must have been looked at, or the answer must say that it was not. Keeps a ledger of measurable predictions before long jobs and irreversible steps and compares them with the results, stops a commit or a push that would carry a key, and when a fix does not hold (the same check fails the same way after an edit) asks for rival explanations and one command that tells them apart.",
   "author": {
     "name": "Cihan Atak",

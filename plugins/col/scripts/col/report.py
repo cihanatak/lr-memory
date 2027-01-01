@@ -48,6 +48,8 @@ def report(days: float = 30, lang: str = "") -> str:
             verdicts = Counter(r.get("verdict") for r in calib)
             out.append(t(lang, "r_compared", held=verdicts["held"], missed=verdicts["missed"],
                          nc=verdicts["not comparable"]))
+            if verdicts["contradicted"]:
+                out.append(t(lang, "r_contradicted", n=verdicts["contradicted"]))
             out.append(t(lang, "r_grounded", grounded=sum(bool(r.get("grounded")) for r in calib), results=len(calib)))
         misses = [r for r in calib if r.get("verdict") == "missed"]
         if misses:
