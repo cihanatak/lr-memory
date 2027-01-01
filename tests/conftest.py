@@ -45,6 +45,12 @@ def row(kind, content, at="2026-10-25T10:00", **extra):
     return r
 
 
+def typed(text, at="2026-10-25T10:00", mode="prompt", meta=False, origin="human", **extra):
+    """What the user typed while a turn ran, as Claude Code stores it."""
+    return {"type": "attachment", "timestamp": f"{at}:00.000Z", "userType": "external", **extra, "attachment": {
+        "type": "queued_command", "commandMode": mode, "prompt": text, "isMeta": meta, "origin": {"kind": origin}}}
+
+
 def write(path, rows, mode="w", tail=""):
     with open(path, mode, encoding="utf-8", newline="\n") as f:
         f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)

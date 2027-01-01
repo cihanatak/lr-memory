@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from conftest import SCRIPTS, SID, row, write
-from lr_memory import cue
+from conftest import SCRIPTS, SID, row, typed, write
+from lr_memory import archive, cue, keys
 
 OLD = "bbbb1111-2222-3333-4444-555566667777"
 PROMPT = "Run tools/bench.py and add today's p50 to docs/performance.md, next to yesterday's baseline."
@@ -69,6 +69,65 @@ def test_a_prompt_brings_back_the_turn_whole_with_the_number_in_its_answer(store
     assert "That's our baseline before the currency work" in said
     assert "Baseline p50 is 25.9 ms" in said  # the answer, where the number is, comes with the user's words
     assert "finance" not in said  # a turn that shares too little with the prompt stays out
+
+
+def test_a_message_typed_while_the_turn_ran_does_not_cut_its_answer(stores):
+    """The reply that answers both comes after the second message; what stood before it is a note on the way there."""
+    write(stores / "proj" / f"{OLD}.jsonl", [
+        row("user", "Run tools/bench.py and tell me the p50. That's our baseline before the currency work.",
+            "2026-10-27T10:00", origin={"kind": "human"}),
+        row("assistant", [{"type": "text", "text": "Starting the run."}], "2026-10-27T10:01"),
+        typed("Leave the currency cache switched off for the whole measurement, please.", "2026-10-27T10:02"),
+        row("assistant", [{"type": "text", "text": "Cache off. The p50 is 25.9 ms."}], "2026-10-27T10:03"),
+        row("user", "Thanks. Something unrelated about the logo now.", "2026-10-27T10:05", origin={"kind": "human"}),
+        row("assistant", [{"type": "text", "text": "The logo is an SVG."}], "2026-10-27T10:06")])
+    said = _hook(stores, PROMPT)
+    assert "our baseline before the currency work" in said and "25.9 ms" in said and "Starting the run" not in said
+    assert "currency cache" not in said  # one turn, and the prompt brings back how it began
+    said = _hook(stores, "Was the currency cache switched off during the measurement?", session="dddd" + SID[4:])
+    assert said.count("\n- ") == 1 and "our baseline before the currency work" in said and "SVG" not in said
+    assert "and while Claude was working: Leave the currency cache switched off" in said and "25.9 ms" in said
+
+
+def test_a_turn_with_several_typed_messages_takes_one_place(stores):
+    """Each typed message once took a place of its own: the same answer came back twice, the request not at all."""
+    write(stores / "proj" / f"{OLD}.jsonl", [
+        row("user", "Run tools/bench.py and tell me the p50 baseline.", "2026-10-27T10:00", origin={"kind": "human"}),
+        typed("The baseline of tools/bench.py, please hurry.", "2026-10-27T10:01"),
+        typed("How long will the bench baseline take?", "2026-10-27T10:02"),
+        row("assistant", [{"type": "text", "text": "The bench run of tools/bench.py is done: p50 25.9 ms, next to the "
+                                                   "baseline of yesterday, 27.1 ms."}], "2026-10-27T10:03")])
+    said = _hook(stores, "Run tools/bench.py again and compare the p50 with the baseline")
+    assert said.count("\n- ") == 1 and said.count("25.9 ms") == 1 and "the user said: Run tools/bench.py and tell me" in said
+
+
+@pytest.mark.parametrize("seen_before", [True, False])
+def test_the_answer_ends_where_the_user_speaks_next_also_when_the_index_lacks_that_row(stores, seen_before):
+    """A row the index has from another session, or in the other form of the same minute, is in no list of its own."""
+    rows = [row("user", "Measure the p50 baseline of the importer.", "2026-10-27T10:00", origin={"kind": "human"}),
+            typed("Leave the currency cache switched off.", "2026-10-27T10:02"),
+            row("assistant", [{"type": "text", "text": "Cache off. The p50 is 25.9 ms."}], "2026-10-27T10:03"),
+            *([] if seen_before else [typed("Draw the logo.", "2026-10-27T10:05")]),
+            row("user", "Draw the logo.", "2026-10-27T10:05", origin={"kind": "human"}),
+            row("assistant", [{"type": "text", "text": "The logo is drawn."}], "2026-10-27T10:06")]
+    if seen_before:
+        write(stores / "proj" / "eeee1111.jsonl", [r for r in rows if r["type"] != "attachment"])
+        archive.update()
+    write(stores / "proj" / f"{OLD}.jsonl", rows)
+    for session, prompt in (("dddd", "the p50 baseline of the importer"), ("ffff", "was the currency cache switched off")):
+        said = _hook(stores, prompt, session=session + SID[4:])
+        assert "25.9 ms" in said and "logo" not in said
+
+
+def test_no_key_comes_back_with_an_answer(stores):
+    """The index is masked; the reply is read from the transcript."""
+    key = "sk-ant-" + "A" * 30
+    write(stores / "proj" / f"{OLD}.jsonl", [
+        row("user", "Run tools/bench.py and tell me the p50. That's our baseline before the currency work.",
+            "2026-10-27T10:00", origin={"kind": "human"}),
+        row("assistant", [{"type": "text", "text": f"The p50 is 25.9 ms, run with {key}."}], "2026-10-27T10:01")])
+    said = _hook(stores, PROMPT)
+    assert f"The p50 is 25.9 ms, run with {keys.MARK}." in said and "sk-ant" not in said
 
 
 def test_each_turn_is_brought_back_once_a_session(stores):

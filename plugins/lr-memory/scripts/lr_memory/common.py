@@ -146,13 +146,18 @@ def tail_rows(path: Path, max_bytes: int) -> list:
     return rows
 
 
+def _content(row: dict):
+    message = row.get("message")
+    return message.get("content") if isinstance(message, dict) else None
+
+
 def blocks(row: dict) -> list:
-    content = (row.get("message") or {}).get("content")
+    content = _content(row)
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
 def texts(row: dict) -> list:
-    content = (row.get("message") or {}).get("content")
+    content = _content(row)
     if isinstance(content, str):
         return [content]
     return [b.get("text", "") for b in blocks(row) if b.get("type") == "text"]
@@ -171,17 +176,24 @@ def scripted(row: dict) -> bool:
 
 
 def user_text(row: dict) -> str | None:
-    """The user's own words in a transcript row, or None for anything injected, tool-made or a subagent's."""
+    """The user's own words in a transcript row, or None for anything injected, tool-made or a subagent's. Words typed
+    while a turn runs stand in a row of another kind, a queued command. A row of an unexpected shape is nobody's words: the
+    index, the note, the cue and the sleep pass all ask here, and one such row must stop none of them."""
+    att = row.get("attachment")
+    if row.get("type") == "attachment" and isinstance(att, dict) and att.get("type") == "queued_command" \
+            and att.get("commandMode") == "prompt" and not att.get("isMeta"):
+        row = {"type": "user", "isMeta": row.get("isMeta"), "isSidechain": row.get("isSidechain"),
+               "origin": att.get("origin"), "message": {"content": att.get("prompt")}}
     if row.get("type") != "user" or row.get("isMeta") or row.get("isSidechain"):
         return None
-    origin = row.get("origin") or {}
-    if origin and origin.get("kind") != "human":
+    origin, content = row.get("origin"), _content(row)
+    if origin and not (isinstance(origin, dict) and origin.get("kind") == "human"):
         return None
-    content = (row.get("message") or {}).get("content")
     if isinstance(content, list):
         if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
             return None
-        content = " ".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        content = " ".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text"
+                           and isinstance(b.get("text"), str))
     if not isinstance(content, str):
         return None
     text = re.sub(r"<system-reminder>.*?</system-reminder>", "", content, flags=re.S).strip()

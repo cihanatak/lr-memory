@@ -125,6 +125,7 @@ def write_logs():
     log("predictions", {"type": "prediction", "session": "s", "key": "k3", "text": "1 passed"})
     log("predictions", {"type": "result", "session": "s", "key": "k1", "verdict": "held"})
     log("predictions", {"type": "result", "session": "s", "key": "k2", "verdict": "missed"})
+    log("predictions", {"type": "result", "session": "s", "key": "k2", "verdict": "contradicted"})
     log("brevity", {"session": "s"})
     log("mystery", {"session": "s"})
 
@@ -142,6 +143,7 @@ def test_numbers_equal_what_was_written(lay):
     assert (m["intent_looks"]["value"], m["intent_turned_back"]["value"], m["intent_tokens"]["value"]) == (2, 1, 350)
     assert [m[k]["value"] for k in ("pred_recorded", "pred_held", "pred_missed", "pred_open")] == [3, 1, 1, 1]
     assert m["pred_uncompared"]["value"] == 0 and m["pred_hit"]["value"] == 0.5
+    assert m["pred_contradicted"]["value"] == 1  # counted on its own, as neither held nor missed
     assert d["logs"]["mystery"]["value"] == 1 and d["logs"]["brevity"]["value"] == 1  # unknown logs still listed
     assert sum(v for _, v in d["logs"]["checks"]["series"]) == 3
     assert all(m[k]["source"] for k in ("checks", "cue_rules", "pred_held"))

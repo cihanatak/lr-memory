@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from conftest import SCRIPTS, SID, row, write
+from conftest import SCRIPTS, SID, row, typed, write
 from lr_memory import common, note
 
 
@@ -16,6 +16,9 @@ def _tool(name, inp, id_, at="2026-10-25T10:00"):
 
 def _result(id_, text, at="2026-10-25T10:00"):
     return row("user", [{"type": "tool_result", "tool_use_id": id_, "content": text}], at)
+
+
+KEY = "sk-ant-" + "A" * 30  # built here so that this file never holds a key-shaped string
 
 
 def _hook(event) -> subprocess.CompletedProcess:
@@ -39,11 +42,14 @@ def test_the_trail_keeps_the_users_own_words_and_only_theirs(transcript):
         row("user", "You are a judge. Reply with exactly PASS.", "2026-10-25T10:04", entrypoint="sdk-cli"),
         row("user", [{"type": "text", "text": "a background task finished"}], "2026-10-25T10:05",
             origin={"kind": "task-notification"}),
+        typed("Wait, leave the lexer alone too. " + KEY, "2026-10-25T10:06"),  # while the turn ran
+        typed("<task-notification>done</task-notification>", "2026-10-25T10:07", mode="task-notification"),
     ])
     tr = note.trail(transcript)
     assert [w["text"] for w in tr["user"]] == ["Don't touch the old migration; only fix the parser.",
-                                               f"[pasted text, {len(paste)} characters] look at this log"]
-    assert tr["lang"] == "en" and tr["rows"] == 7  # the rows after the boundary
+                                               f"[pasted text, {len(paste)} characters] look at this log",
+                                               "Wait, leave the lexer alone too. [secret]"]
+    assert tr["lang"] == "en" and tr["rows"] == 9  # the rows after the boundary
 
 
 def test_the_trail_keeps_files_commits_and_test_results(transcript):

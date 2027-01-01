@@ -148,6 +148,7 @@ LABELS = {
     "intent_tokens": ("Niyet tokenları", "Intent tokens"),
     "pred_recorded": ("Kaydedilen öngörüler", "Predictions recorded"), "pred_held": ("Tutan", "Held"),
     "pred_missed": ("Tutmayan", "Missed"), "pred_uncompared": ("Karşılaştırılamayan", "Not comparable"),
+    "pred_contradicted": ("Kendi sayısıyla çelişen", "Contradicted by its own numbers"),
     "pred_hit": ("Tutma oranı", "Share that held"),
     "guard_stopped": ("Durdurulan yasak yazmalar", "Forbidden writes stopped"),
     "secrets_stopped": ("Durdurulan anahtarlar", "Keys stopped"),

@@ -28,6 +28,7 @@ RESULT_TYPE = ("result", "sonuç")
 HELD = ("held", "tuttu")
 MISSED = ("missed", "tutmadı")
 UNCOMPARED = ("not comparable", "karşılaştırılamadı")
+CONTRADICTED = ("contradicted", "çelişki")  # the result line names another verdict than its own numbers give
 TURNED_BACK = ("incomplete", "misread", "violation")  # the intent check holds the stop on these verdicts
 DAY_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})T?(\d{2}):?(\d{2}):?(\d{2})")
@@ -349,6 +350,8 @@ def derived(kept: dict, files: dict, cut: float | None, now: float, cfg: dict) -
                 ("pred_uncompared", [x for x in results if x[1].get("verdict") in UNCOMPARED],
                  H("verdict karşılaştırılamadı/not comparable olan sonuç satırları",
                    "result rows whose verdict is not comparable")),
+                ("pred_contradicted", [x for x in results if x[1].get("verdict") in CONTRADICTED],
+                 H("verdict çelişki/contradicted olan sonuç satırları", "result rows whose verdict is contradicted")),
                 ("pred_open", [x for x in preds if (x[1].get("session"), x[1].get("key")) not in closed],
                  H("aynı oturum ve anahtarla sonucu olmayan öngörüler",
                    "predictions with no result of the same session and key"))):
@@ -361,7 +364,8 @@ def derived(kept: dict, files: dict, cut: float | None, now: float, cfg: dict) -
                                  files["predictions"], H("tuttu / (tuttu + tutmadı)", "held / (held + missed)"),
                                  status=status if held + missed else "unmeasured", blind=is_blind)
     else:
-        for key in ("pred_recorded", "pred_held", "pred_missed", "pred_uncompared", "pred_open", "pred_hit"):
+        for key in ("pred_recorded", "pred_held", "pred_missed", "pred_uncompared", "pred_contradicted", "pred_open",
+                    "pred_hit"):
             out[key] = missing("predictions", ["predictions.jsonl"], H("öngörü defteri", "the prediction ledger"))
     return out
 

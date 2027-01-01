@@ -277,7 +277,7 @@ def gather(start_of, only: str = "") -> dict:
         x = found.setdefault(project, {"messages": [], "commits": {}})
         with f:
             for raw in f:
-                if len(raw) > MAX_LINE or b'"user"' not in raw:
+                if len(raw) > MAX_LINE or b'"user"' not in raw and b'"queued_command"' not in raw:
                     continue
                 try:
                     row = json.loads(raw)

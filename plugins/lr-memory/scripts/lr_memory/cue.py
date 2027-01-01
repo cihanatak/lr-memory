@@ -15,7 +15,7 @@ import os
 import time
 from pathlib import Path
 
-from . import archive, common
+from . import archive, common, keys
 
 KINDS = ("user", "assistant", "commit", "summary", "report")
 TURNS = 3  # turns per prompt at most
@@ -27,10 +27,10 @@ SAID, ANSWER = 600, 260  # characters of each; a longer one shows its part that 
 TEXT = {
     "en": {"head": "LR Memory: turns of this project's earlier sessions that this prompt brings back, verbatim. Where "
                    "they disagree with the code or with what the user says now, those win.",
-           "said": "the user said", "answer": "answer", "more": "The whole turn: {cmd} show <ref>"},
+           "said": "the user said", "typed": "and while Claude was working", "answer": "answer", "more": "The whole turn: {cmd} show <ref>"},
     "tr": {"head": "LR Memory: bu projenin önceki oturumlarından, bu isteğin geri getirdiği turlar, birebir. Kodla ya da "
                    "kullanıcının şimdi söylediğiyle çelişirlerse onlar geçerlidir.",
-           "said": "kullanıcı", "answer": "yanıt", "more": "Turun tamamı: {cmd} show <ref>"},
+           "said": "kullanıcı", "typed": "Claude çalışırken de", "answer": "yanıt", "more": "Turun tamamı: {cmd} show <ref>"},
 }
 
 
@@ -59,33 +59,37 @@ def _index(project: Path, budget: float = BUDGET_S) -> None:
         con.close()
 
 
-def _reply(path: Path, start: int, end: int) -> str:
-    """The last text the assistant wrote in the turn from line start to line end (0: the file's end), the reply the
-    user read. Read from the transcript: the index leaves out short texts, and a reply that gives a number often is
-    one."""
+def _reply(path: Path, start: int) -> str:
+    """The last text the assistant wrote in the turn that line start is in, the reply the user read. Read from the
+    transcript, up to the user's next message: the index leaves out short texts, and a reply that gives a number often is
+    one; it also lacks a message it has from another session already. Masked here, as the index is."""
     last = ""
     try:
         with open(path, "rb") as f:
             for n, raw in enumerate(f, 1):
-                if end and n >= end:
-                    break
-                if n <= start or b'"assistant"' not in raw or len(raw) > archive.MAX_LINE:
+                if n <= start or len(raw) > archive.MAX_LINE \
+                        or not (b'"assistant"' in raw or b'"user"' in raw and b'"tool_result"' not in raw):
                     continue
                 try:
                     row = json.loads(raw)
                 except ValueError:
                     continue
-                if isinstance(row, dict) and row.get("type") == "assistant" and not row.get("isSidechain"):
+                if not isinstance(row, dict) or row.get("isSidechain") or row.get("isCompactSummary"):
+                    continue
+                if row.get("type") == "user" and common.user_text(row):  # one typed while the turn runs has another type
+                    break
+                if row.get("type") == "assistant":
                     last = next((b["text"] for b in reversed(common.blocks(row))
                                  if b.get("type") == "text" and str(b.get("text", "")).strip()), last)
     except OSError:
         pass
-    return " ".join(last.split())
+    return archive._clean(" ".join(last.split()))
 
 
 def turns(prompt: str, session: str, project: Path, skip: set = frozenset()) -> list:
-    """The best turns of the project's earlier sessions for this prompt, best first: [{ref, at, said, answer}]. A
-    turn is a user message and what followed it; it scores as its best hit by the hit's weight (archive.search),
+    """The best turns of the project's earlier sessions for this prompt, best first: [{ref, at, said, typed, answer}]. A
+    turn is a user message and what followed it, what the user typed while it ran included (typed: such words, when they
+    are what the prompt brings back); it scores as its best hit by the hit's weight (archive.search),
     which is BM25 and so weighs a match by its length: a long reply sharing many of a prompt's common words does not
     outrank a message sharing its rare ones."""
     terms = archive._terms(prompt)
@@ -102,30 +106,32 @@ def turns(prompt: str, session: str, project: Path, skip: set = frozenset()) -> 
         for h in hits:
             s = h["session"]
             if s not in starts:
-                starts[s] = sorted(_line(r) for (r,) in con.execute(
-                    "select ref from docs where session = ? and kind in ('user', 'prompt')", (s,)))
+                asides = {n for n, in con.execute("select line from asides where session = ?", (s,))}
+                starts[s] = sorted({_line(r) for (r,) in con.execute(
+                    "select ref from docs where session = ? and kind in ('user', 'prompt')", (s,))} - asides)
             i = bisect.bisect_right(starts[s], _line(h["ref"])) - 1
             key = f"{s}:{starts[s][i] if i >= 0 else _line(h['ref'])}"
-            end = starts[s][i + 1] if i + 1 < len(starts[s]) else 0  # where the next turn starts
-            if key not in skip and (key not in best or h["weight"] > best[key][0]["weight"]):
-                best[key] = (h, end)
-        ranked = sorted(best.items(), key=lambda kv: -kv[1][0]["weight"])
+            if key not in skip and (key not in best or h["weight"] > best[key]["weight"]):
+                best[key] = h
+        ranked = sorted(best.items(), key=lambda kv: -kv[1]["weight"])
         pats = [archive._pattern(w) for w in archive._words(terms)]
         out = []
-        for key, (h, end) in ranked[:TURNS]:
-            if h["weight"] < FLOOR * ranked[0][1][0]["weight"]:
+        for key, h in ranked[:TURNS]:
+            if h["weight"] < FLOOR * ranked[0][1]["weight"]:
                 break
             s, start = key.rpartition(":")[0], _line(key)
             said = con.execute("select text from docs where session = ? and ref = ? and kind in ('user', 'prompt')",
                                (s, key)).fetchone()
             if h["kind"] == "user" and said:  # found by what the user said: what was answered comes with it
-                answer = _reply(project / f"{s}.jsonl", start, end)
+                answer = _reply(project / f"{s}.jsonl", start)
                 answer = answer if len(answer) <= ANSWER else archive.snippet(answer, pats, ANSWER)
             else:
                 answer = archive.snippet(h["text"], pats, ANSWER)
-            text = " ".join((said[0] if said else "").split())
+            text = keys.mask(" ".join((said[0] if said else "").split()))
             text = text if len(text) <= SAID else archive.snippet(text, pats, SAID)
-            out.append({"ref": key, "at": h["at"], "said": text, "answer": answer})
+            typed = " ".join(h["text"].split()) if h["kind"] == "user" and h["ref"] != key else ""
+            typed = typed if len(typed) <= ANSWER else archive.snippet(typed, pats, ANSWER)
+            out.append({"ref": key, "at": h["at"], "said": text, "typed": typed, "answer": answer})
         return out
     finally:
         con.close()
@@ -137,6 +143,8 @@ def render(found: list, sample: str) -> str:
     for x in found:
         where = f"{common.local(x['at'])} {x['ref'].rpartition(':')[0][:8]}:{_line(x['ref'])}"
         lines.append(f"- {where}, {t['said']}: {x['said']}" if x["said"] else f"- {where}")
+        if x["typed"]:
+            lines.append(f"  {t['typed']}: {x['typed']}")
         lines.append(f"  {t['answer']}: {x['answer']}")
     return "\n".join(lines + [t["more"].format(cmd=common.command())])
 

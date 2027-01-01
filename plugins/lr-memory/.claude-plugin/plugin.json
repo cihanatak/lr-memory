@@ -1,7 +1,7 @@
 {
   "name": "lr-memory",
   "displayName": "LR Memory",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Keeps the working thread across compaction with a verbatim working note, puts the turns of earlier sessions that each prompt brings back in front of Claude, answers questions about any past session through a small reader of its own instead of guessing, and, when you ask for it, turns your own words into memory rules once a day. The note and the cue are local and spend no model tokens.",
   "author": {
     "name": "Cihan Atak",

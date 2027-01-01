@@ -5,8 +5,8 @@ import sqlite3
 import subprocess
 import sys
 
-from conftest import SCRIPTS, SID, row, write
-from lr_memory import archive, common, keys
+from conftest import SCRIPTS, SID, row, typed, write
+from lr_memory import archive, common, keys, note, sleep
 
 FAKE_KEY = "sk-ant-" + "A" * 30  # built here so that this file never holds a key-shaped string
 
@@ -263,6 +263,109 @@ def _notification(task, result, form, minute, blocks=False):
 
 def _reports():
     return [t for _, t in _docs("report")]
+
+
+def _indexed_by_0_4_1(monkeypatch, upgraded=False):
+    """The index as 0.4.1 leaves it: without the words typed while a turn ran, and with no column that says so. Its own
+    statements; upgraded as below."""
+    real = common.user_text
+    with monkeypatch.context() as m:
+        m.setattr(common, "user_text", lambda r: real(r) if r.get("type") == "user" else None)
+        m.setattr(archive, "_catch_up", lambda con, path: 0)
+        archive.update()
+    con = sqlite3.connect(common.DATA / "index.db", isolation_level=None)
+    rows = con.execute("select path, offset, line, size, whole from files").fetchall()
+    if not upgraded:
+        con.execute("drop table files")
+        con.execute("create table files (path text primary key, offset integer, line integer, size integer)")
+        con.execute("alter table files add column whole integer default 0")
+    con.executemany("insert or replace into files (path, offset, line, size, whole) values (?, ?, ?, ?, ?)", rows)
+    con.close()
+
+
+def test_words_typed_while_a_turn_runs_are_found(transcript):
+    write(transcript, [
+        row("user", "Move the importer to streaming.", "2026-12-20T10:00", origin={"kind": "human"}),
+        typed(f"Stop, keep the quarantine table as it is. {FAKE_KEY}", "2026-12-20T10:01"),
+        typed([{"type": "text", "text": "And name the flag dry_rehearsal."}, {"type": "image", "source": {}}], "2026-12-20T10:02"),
+        typed("a skill's own text about quarantine", "2026-12-20T10:03", meta=True),
+        typed("another session's message about quarantine", "2026-12-20T10:04", origin="peer"),
+        typed("a subagent's words about quarantine", "2026-12-20T10:05", isSidechain=True),
+        typed("<system-reminder>quarantine</system-reminder>", "2026-12-20T10:06"),
+        typed("A script's prompt about quarantine.", "2026-12-20T10:07", entrypoint="sdk-cli"),
+        *({"type": "attachment", "timestamp": "2026-12-20T10:08:00.000Z", "attachment": x} for x in (
+            None, [], {"type": "queued_command", "commandMode": "prompt"}, {"type": "file", "prompt": "quarantine"}))])
+    archive.update()
+    assert [t for _, t in _docs("user")] == ["Move the importer to streaming.",
+                                             f"Stop, keep the quarantine table as it is. {keys.MARK}",
+                                             "And name the flag dry_rehearsal."]
+    assert [t for _, t in _docs("prompt")] == ["A script's prompt about quarantine."]
+    hit = archive.search("quarantine table")[0]
+    assert (hit["kind"], hit["ref"]) == ("user", f"{SID}:2")
+    shown = archive.show(hit["ref"])
+    assert f">> [user {common.local('2026-12-20T10:01')}] Stop, keep" in shown and FAKE_KEY not in shown
+
+
+def test_an_index_of_0_4_1_gets_the_words_typed_while_a_turn_ran_once(transcript, monkeypatch):
+    write(transcript, [row("user", "Move the importer.", "2026-12-20T10:00", origin={"kind": "human"}),
+                       typed("Keep the quarantine table.", "2026-12-20T10:01"),
+                       _notification("a1", "A report it has.", "queued", 2)])
+    _indexed_by_0_4_1(monkeypatch)
+    assert [t for _, t in _docs("user")] == ["Move the importer."] and _reports() == ["A report it has."]
+    write(transcript, [typed("Now the exporter.", "2026-12-20T10:03")], mode="a")
+    first, second = archive.update(), archive.update()
+    assert (first["new_docs"], first["pending_files"], second["new_docs"]) == (2, 0, 0)
+    assert [t for _, t in _docs("user")] == ["Move the importer.", "Keep the quarantine table.", "Now the exporter."]
+    assert archive.search("quarantine table")[0]["ref"] == f"{SID}:2" and _reports() == ["A report it has."]
+    write(transcript, [typed("Typed under the old version.", "2026-12-20T10:04")], mode="a")  # a session still open on it
+    _indexed_by_0_4_1(monkeypatch, upgraded=True)
+    assert "Typed under the old version." not in [t for _, t in _docs("user")]
+    archive.update()
+    assert [t for _, t in _docs("user")][-1] == "Typed under the old version."
+    monkeypatch.setattr(archive, "_rows", None)  # all of it is in: no transcript is opened again
+    assert archive.update()["files"] == 0
+
+
+def test_a_row_of_an_unexpected_shape_stops_nothing(stores, transcript, monkeypatch):
+    """One such row in an index of 0.4.1 stopped every later search, the note and the sleep pass."""
+    odd = [typed("odd", "2026-12-20T10:01"), typed([{"type": "text", "text": None}], "2026-12-20T10:02"),
+           typed([{"type": "text", "text": 3}, None, "x"], "2026-12-20T10:03"), typed(None, "2026-12-20T10:04"),
+           {**row("user", "odd", "2026-12-20T10:05"), "message": "odd"}]
+    odd[0]["attachment"]["origin"] = "human"
+    plain = [row("user", "The walrus plan.", "2026-12-20T10:00", origin={"kind": "human"})]
+    write(transcript, plain + odd)
+    write(stores / "proj" / "bbbb1111.jsonl", [typed("The narwhal plan.", "2026-12-20T10:01")])
+    _indexed_by_0_4_1(monkeypatch)
+    archive.update()
+    assert [t for _, t in _docs("user")] == ["The walrus plan.", "The narwhal plan."]
+    assert [w["text"] for w in note.trail(transcript)["user"]] == ["The walrus plan."]
+    start = sleep.datetime(2026, 12, 1, tzinfo=sleep.timezone.utc)
+    assert sorted(m["text"] for m in sleep.gather(lambda project: start)["proj"]["messages"]) == ["The narwhal plan.", "The walrus plan."]
+
+
+def test_a_transcript_begun_anew_keeps_no_mark_of_the_old_rows(transcript):
+    """The rows typed while a turn ran are known by their line: the line of a new file is another message."""
+    first = row("user", "The walrus plan.", "2026-12-20T10:00", origin={"kind": "human"})
+    write(transcript, [first, typed("The narwhal plan.", "2026-12-20T10:01"), typed("Third.", "2026-12-20T10:02")])
+    archive.update()
+    write(transcript, [first, row("user", "Plain.", "2026-12-20T10:03", origin={"kind": "human"})])
+    archive.update()
+    con = archive.connect()
+    assert con.execute("select count(*) from asides").fetchone() == (0,)
+    con.close()
+
+
+def test_a_key_of_a_kind_the_index_did_not_know_stays_out_of_a_search(transcript):
+    made = ("glpat-" + "a1" * 10, "ASIA" + "B2" * 8, "sk" + "_live_" + "c3" * 12, "rk" + "_live_" + "c3" * 12, "npm" + "_" + "d4" * 18)
+    write(transcript, [row("user", f"the deploy token is {k} now", f"2026-12-20T10:0{i}", origin={"kind": "human"})
+                       for i, k in enumerate(made)])
+    archive.update()
+    assert [t for _, t in _docs("user")] == [f"the deploy token is {keys.MARK} now"] * 5
+    con = archive.connect()  # an index an older version wrote holds it as it was typed
+    con.execute("insert into docs (norm, text, kind, session, at, ref) values (?, ?, 'user', ?, '2026-12-20T11:00', ?)",
+                ("the staging token", f"the staging token {made[0]}", SID, f"{SID}:9"))
+    con.close()
+    assert made[0] not in archive.report("staging token") and keys.MARK in archive.report("staging token")
 
 
 def _indexed_by_0_4_0(monkeypatch, upgraded=False):

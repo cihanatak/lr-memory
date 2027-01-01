@@ -18,7 +18,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import common
+from . import common, keys
 
 TAIL_BYTES = 64 << 20  # the stretch since the last compaction, and the task list from before it; images are large
 # Claude Code hands at most 10,000 characters of a hook's context to the model. The note stays in the context until
@@ -160,7 +160,7 @@ def trail(transcript: Path) -> dict:
         said = common.user_text(r)
         if said:
             if not common.scripted(r):
-                words.append({"at": str(r.get("timestamp", ""))[:16], "text": said})
+                words.append({"at": str(r.get("timestamp", ""))[:16], "text": keys.mask(said)})
             continue
         for b in common.blocks(r):
             key = (b.get("type"), b.get("id") or b.get("tool_use_id"))
@@ -189,7 +189,7 @@ def trail(transcript: Path) -> dict:
                     tests.extend(ln.strip()[:160] for ln in text.splitlines() if TEST_LINE.search(ln.strip()))
             elif (b.get("type") == "text" and r.get("type") == "assistant" and not r.get("isSidechain")
                   and b.get("text", "").strip()):
-                final = b["text"].strip()
+                final = keys.mask(b["text"].strip())
     lang = common.lang(" ".join(PASTED.sub(" ", w["text"]) for w in words))
     words = words[-8:]
     for w in words:
@@ -221,7 +221,7 @@ def postcompact(data: dict) -> None:
     summary = data.get("compact_summary")
     if files and isinstance(summary, str) and summary.strip():
         ep = json.loads(files[-1].read_text(encoding="utf-8"))
-        ep["summary"] = summary[:40000]
+        ep["summary"] = keys.mask(summary)[:40000]
         files[-1].write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

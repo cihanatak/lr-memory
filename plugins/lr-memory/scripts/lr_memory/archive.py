@@ -96,15 +96,23 @@ def connect() -> sqlite3.Connection:
     con.execute("create table if not exists files (path text primary key, offset integer, line integer, size integer)")
     con.execute("create table if not exists meta (key text primary key, value text)")
     con.execute("create table if not exists seen (hash text primary key)")
+    # the rows of `docs` the user typed while a turn ran: they belong to that turn and start none (cue.turns)
+    con.execute("create table if not exists asides (session text, line integer, primary key (session, line))")
     con.execute("create virtual table if not exists docs using fts5(norm, text unindexed, kind unindexed, "
                 "session unindexed, at unindexed, ref unindexed, tokenize='unicode61 remove_diacritics 2')")
-    whole = "select 1 from pragma_table_info('files') where name = 'whole'"
+    whole, typed = (f"select 1 from pragma_table_info('files') where name = '{name}'" for name in ("whole", "typed"))
     if not con.execute(whole).fetchone():
         # what a version before 0.4.1 indexed lacks the reports _notice finds, and is read again (_catch_up). Such a
         # version leaves this column at 0 whenever it writes: a session still open at the upgrade goes on running it
         con.execute("begin immediate")
         if not con.execute(whole).fetchone():
             con.execute("alter table files add column whole integer default 0")
+        con.execute("commit")
+    if not con.execute(typed).fetchone():
+        # the same for the words typed while a turn ran, which a version before 0.4.2 left out
+        con.execute("begin immediate")
+        if not con.execute(typed).fetchone():
+            con.execute("alter table files add column typed integer default 0")
         con.execute("commit")
     return con
 
@@ -187,9 +195,9 @@ def _chunks(text: str) -> list:
     return out
 
 
-def _rows(path: Path, offset: int, line_no: int, having: bytes = b""):
+def _rows(path: Path, offset: int, line_no: int, having: tuple = (b"",)):
     """(line number, offset after it, row or None) for each whole line from offset on; a half-written last line
-    waits for the next run. Only a line with `having` in it is parsed."""
+    waits for the next run. Only a line with one of `having` in it is parsed."""
     with open(path, "rb") as f:
         f.seek(offset)
         for raw in iter(f.readline, b""):
@@ -198,7 +206,7 @@ def _rows(path: Path, offset: int, line_no: int, having: bytes = b""):
             offset += len(raw)
             line_no += 1
             row = None
-            if len(raw) <= MAX_LINE and having in raw:
+            if len(raw) <= MAX_LINE and any(x in raw for x in having):
                 try:
                     row = json.loads(raw)
                 except ValueError:
@@ -230,6 +238,8 @@ def _parts(con: sqlite3.Connection, path: Path, line_no: int, row: dict, state: 
         found = _docs(row, state)
     except Exception:  # a row of an unexpected shape must not stop the index
         return []
+    if row.get("type") == "attachment" and found and found[0][0] != "report":
+        con.execute("insert or ignore into asides (session, line) values (?, ?)", (path.stem, line_no))
     return [(fold(part), part, kind, path.stem, at, f"{path.stem}:{line_no}") for kind, text in found
             for part in _chunks(_clean(text.strip())) if part.strip() and _first(con, kind, part, at)]
 
@@ -240,26 +250,29 @@ def _add(con: sqlite3.Connection, path: Path, docs: list, told: set) -> None:
 
 
 def _catch_up(con: sqlite3.Connection, path: Path) -> int:
-    """For a transcript an older version indexed: the background reports left out then, from the rows indexed so far."""
-    got = con.execute("select offset from files where path = ? and not whole", (str(path),)).fetchone()
+    """For a transcript an older version indexed: the background reports and the words typed while a turn ran that it
+    left out, from the rows indexed so far."""
+    got = con.execute("select offset from files where path = ? and not (whole and typed)", (str(path),)).fetchone()
     if not got:
         return 0
-    notices = []
+    late = []
     try:
-        for line_no, offset, row in _rows(path, 0, 0, b"<task-notification>"):
+        for line_no, offset, row in _rows(path, 0, 0, (b"<task-notification>", b'"queued_command"')):
             if offset > got[0]:
                 break
-            if row and _notice(row):
-                notices.append((line_no, row))
+            if row and (_notice(row) or row.get("type") == "attachment" and common.user_text(row)):
+                late.append((line_no, row))
     except FileNotFoundError:  # Claude Code deletes old transcripts; what the index has of this one stays
         pass
     con.execute("begin immediate")
     try:
         state, docs = _fresh(_told(con, path.stem)), []
-        for line_no, row in sorted(notices, key=lambda x: x[1].get("type") != "user"):  # the form it has already first
+        con.execute("delete from asides where session = ?", (path.stem,))  # an older version may have begun the file anew
+        for line_no, row in sorted(late, key=lambda x: x[1].get("type") != "user"):  # the form it has already first
             docs += _parts(con, path, line_no, row, state)
         _add(con, path, docs, state["told"])
-        con.execute("update files set whole = 1 where path = ? and offset = ?", (str(path), got[0]))  # or grown meanwhile
+        con.execute("update files set whole = 1, typed = 1 where path = ? and offset = ?",
+                    (str(path), got[0]))  # or grown meanwhile
         con.execute("commit")
         return len(docs)
     except BaseException:
@@ -273,14 +286,15 @@ def _index_file(con: sqlite3.Connection, path: Path) -> int:
     con.execute("begin immediate")  # one writer at a time: two searches at once must not index a row twice
     try:
         size = path.stat().st_size
-        got = con.execute("select offset, line, whole from files where path = ?", (str(path),)).fetchone()
-        offset, line_no, whole = got or (0, 0, 1)
+        got = con.execute("select offset, line, whole, typed from files where path = ?", (str(path),)).fetchone()
+        offset, line_no, *complete = got or (0, 0, 1, 1)
         if offset > size:  # the file was rewritten: index it again from the start
             gone = con.execute("select kind, text, at from docs where session = ?", (path.stem,)).fetchall()
             con.executemany("delete from seen where hash = ?", [(_key(k, t, a),) for k, t, a in gone])
             con.execute("delete from docs where session = ?", (path.stem,))
+            con.execute("delete from asides where session = ?", (path.stem,))
             con.execute("delete from seen where hash >= ? and hash < ?", (f"{path.stem}:", f"{path.stem};"))
-            offset, line_no, whole = 0, 0, 1
+            offset, line_no, complete = 0, 0, (1, 1)
         state, docs, boundary = _fresh(_told(con, path.stem)), [], ""
         for line_no, offset, row in _rows(path, offset, line_no):
             if row is None:
@@ -291,8 +305,8 @@ def _index_file(con: sqlite3.Connection, path: Path) -> int:
         _add(con, path, docs, state["told"])
         if boundary:  # where this session's last compaction is, so a search from it can skip what is in context
             con.execute("insert or replace into meta (key, value) values (?, ?)", (f"boundary:{path.stem}", boundary))
-        con.execute("insert or replace into files (path, offset, line, size, whole) values (?, ?, ?, ?, ?)",
-                    (str(path), offset, line_no, size, whole))
+        con.execute("insert or replace into files (path, offset, line, size, whole, typed) values (?, ?, ?, ?, ?, ?)",
+                    (str(path), offset, line_no, size, *complete))
         con.execute("commit")
         return late + len(docs)
     except BaseException:
@@ -343,7 +357,7 @@ def update(budget: float | None = None, clock=time.time) -> dict:
                 files += 1
             except OSError:  # deleted or locked meanwhile; the next run takes it
                 continue
-        for path in sorted((Path(p) for p, in con.execute("select path from files where not whole")), key=_mtime, reverse=True):
+        for path in sorted((Path(p) for p, in con.execute("select path from files where not (whole and typed)")), key=_mtime, reverse=True):
             if budget is not None and clock() - t > min(budget, CATCH_UP_S):
                 left.add(str(path))
                 continue
@@ -459,7 +473,7 @@ def search(query: str, k: int = 8, kinds: str = "", since: str = "", session: st
             found.append(rarity if n else 0.0)
             if n:
                 weight += rarity * n * (K1 + 1) / (n + K1 * (1 - B + B * size / mean))
-        ranked.append({"text": t, "kind": kd, "session": s, "at": a, "ref": r, "hits": sum(1 for f in found if f),
+        ranked.append({"text": keys.mask(t), "kind": kd, "session": s, "at": a, "ref": r, "hits": sum(1 for f in found if f),
                        "score": round(sum(found), 2), "bm25": b * WEIGHT.get(kd, 1.0),
                        "weight": weight * WEIGHT.get(kd, 1.0)})
     ranked.sort(key=lambda h: (-h["score"], h["bm25"]))  # bm25 is negative: lower is better
