@@ -82,6 +82,8 @@ TEXT = {
         "r_hyp": "  Hypotheses: {tested} tested, {out} ruled out.",
         "r_gate": "  Launches stopped for a missing prediction: {gate}.",
         "r_secrets": "Key scan: {n} commits or pushes stopped ({kinds}).",
+        "r_unscanned": ("Key scan: {n} commits or pushes let through unscanned or scanned in part; the command did not "
+                        "say which repository or files they take."),
         "r_inquiry": ("Fixes that did not hold, where COL asked for rival explanations: {nudges}; {passed} of those "
                       "checks passed later, a median of {edits} edits after the question."),
         "r_inquiry_more": "  Tests made quiet while failing: {loosen}. Checks that passed with no edit: {quiet}.",
@@ -167,6 +169,8 @@ TEXT = {
         "r_hyp": "  Hipotezler: {tested} denendi, {out} elendi.",
         "r_gate": "  Öngörüsüz başlatılmak istenip durdurulan iş: {gate}.",
         "r_secrets": "Anahtar taraması: {n} commit ya da push durduruldu ({kinds}).",
+        "r_unscanned": ("Anahtar taraması: {n} commit ya da push taranmadan ya da eksik taranarak geçti; hangi depoyu ya da "
+                        "dosyaları aldıkları komuttan anlaşılamadı."),
         "r_inquiry": ("COL'un rakip açıklama istediği tutmayan düzeltme: {nudges}; bu kontrollerin {passed} tanesi "
                       "sonra geçti, sorudan ortanca {edits} düzenleme sonra."),
         "r_inquiry_more": ("  Düşerken susturulan test: {loosen}. Düzenleme olmadan geçen kontrol: {quiet}."),

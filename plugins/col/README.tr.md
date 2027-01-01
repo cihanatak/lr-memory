@@ -37,6 +37,7 @@ Geri kalanı model istemez:
 4. **Her commit ve push öncesinde anahtar taraması.**
    - Bir commit, kaydedeceği şeye göre değerlendirilir. Buna sahnedeki değişiklikler, `-a`'nın alacağı değişiklikler ve aynı komutta daha önce gelen bir `git add`'in sahneye koymak üzere olduğu dosyalar girer.
    - Bir push, henüz hiçbir uzak depoda olmayan commit'lere göre değerlendirilir.
+   - Depo komuttan okunur: değişkende tutulan klasör, klasörler üzerinde dönen döngü, `bash -c "…"` ve PowerShell izlenir. Depo ya da dosyalar yine de anlaşılamazsa komut, taramanın o bölümü yapılmadan çalışır ve COL bunu kaydeder.
    - Bir anahtar bulunursa komut durur. COL dosyayı, satırı, anahtarın türünü ve bir parmak izini söyler; anahtarın kendisini asla göstermez.
 5. **Bir düzeltme tutmayınca bir soru.** Bazen bir test koşusu, bir derleme ya da bir tip denetimi düşer, bir dosya düzenlenir ve kontrol yine aynı şekilde düşer. O zaman düzenleme, kontrolün gördüğü hiçbir şeyi değiştirmemiştir; bir sonraki tahmin de çoğu kez aynı yanlış fikre dayanır. COL tam o anda, o kontrol için bir kez, Claude'dan gördüğüne uyan iki açıklama ister. Biri sebebi düzenlenen kodun dışına koymalıdır: eski bir kopya ya da önbellek, ortam ya da ayar dosyası, çalışan başka bir tanım ya da dosya, ya da yanlış bir test. Claude'dan ayrıca ikisini ayırt eden tek bir ucuz komut istenir. İki düzenlemeden sonra hâlâ düşen bir kontrol de aynı soruyu alır. Kontrolü düşerken atlanan ya da gevşetilen bir test tek satırlık bir not alır.
 
@@ -91,7 +92,7 @@ Günlüğe yaz. Sonuç [testler]: 41 geçti, 0 düştü, 2,1 dk sürdü
 **Rapor:** "COL raporu" deyin ya da `/col:report` çalıştırın. Son 30 günü gösterir:
 - iddia kontrolünün kaç biten turu okuduğu, kaçında sorun bulduğu, kaçını durdurduğu ve durdurmalara verilen cevaplardan kaçının durdurmayı kabul ettiği, kaçının itiraz ettiği (isabet ölçüsü değil, işaret);
 - öngörülerin nasıl gittiği: kaçının tuttuğu, kaçının tutmadığı, tutmayanların hangi yöne saptığı ve hangilerinin hâlâ sonuç beklediği;
-- anahtar taramasının neleri durdurduğu.
+- anahtar taramasının neleri durdurduğu ve kaç commit ya da push'u tam tarayamadığı.
 
 ## COL tam olarak neyi denetler
 

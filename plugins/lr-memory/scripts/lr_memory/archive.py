@@ -34,6 +34,7 @@ MAX_LINE = 1 << 20  # rows larger than this carry images or bulk tool output, ne
 CHUNK = 1500
 OPENED = 5000  # characters of the row that was asked for; its neighbours get 1,200
 BUDGET_S = 40.0  # a search indexes at most this long, newest sessions first; the rest waits for the next run
+CATCH_UP_S = 5.0  # and reads sessions indexed long ago once more (_catch_up) only while it has run no longer than this
 STALE_LOCK_S = 3600
 COMMIT_OUT = re.compile(r"\[([\w./+-]+) ([0-9a-f]{7,12})\] ([^\n]{1,160})")
 WEIGHT = {"memory": 1.3, "commit": 1.3, "user": 1.1, "summary": 0.9, "report": 0.9, "step": 0.6, "prompt": 0.6}
@@ -52,15 +53,15 @@ STOP = {"bir", "ve", "ile", "icin", "bu", "su", "da", "de", "ki", "mi", "mu", "n
         "txt", "html"}
 TEXT = {
     "en": {"terms": "terms: ",
-           "pending": "(the index is still being built: {n} older session files are not in it yet; search again to "
-                      "cover them)",
+           "pending": "(the index is still being built: {n} older session files are not fully in it yet; search "
+                      "again to cover them)",
            "none": "Nothing found. Search again with other words: a synonym, the other language, a file, function "
                    "or error name. Do not guess.",
            "more": "open one at the words you look for: {cmd} show <ref> <words>",
            "fts": "lr-memory needs SQLite with FTS5, and this Python's SQLite lacks it."},
     "tr": {"terms": "terimler: ",
-           "pending": "(dizin hâlâ kuruluyor: eski {n} oturum dosyası henüz içinde değil; onları da kapsamak için "
-                      "yeniden ara)",
+           "pending": "(dizin hâlâ kuruluyor: eski {n} oturum dosyası henüz tam olarak içinde değil; onları da "
+                      "kapsamak için yeniden ara)",
            "none": "Bulunamadı. Başka sözcüklerle ara: eş anlamlısı, öbür dildeki karşılığı, dosya, işlev ya da hata "
                    "adı. Tahmin etme.",
            "more": "birini aradığın sözcüklerin yerinde aç: {cmd} show <kaynak> <sözcükler>",
@@ -82,6 +83,12 @@ def fold(text: str) -> str:
     return text.translate(FOLD).lower()  # one character for one, so positions in the fold match the text
 
 
+def _clean(text: str) -> str:
+    """Text fit for the index and the screen: no key in it, and half an emoji (a text cut inside one) turned into "?".
+    SQLite and the console refuse that half, and one such row used to stop every later update."""
+    return keys.mask(text.encode("utf-8", "replace").decode("utf-8"))
+
+
 def connect() -> sqlite3.Connection:
     common.DATA.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(common.DATA / "index.db", timeout=60, isolation_level=None)  # transactions are explicit
@@ -91,11 +98,35 @@ def connect() -> sqlite3.Connection:
     con.execute("create table if not exists seen (hash text primary key)")
     con.execute("create virtual table if not exists docs using fts5(norm, text unindexed, kind unindexed, "
                 "session unindexed, at unindexed, ref unindexed, tokenize='unicode61 remove_diacritics 2')")
+    whole = "select 1 from pragma_table_info('files') where name = 'whole'"
+    if not con.execute(whole).fetchone():
+        # what a version before 0.4.1 indexed lacks the reports _notice finds, and is read again (_catch_up). Such a
+        # version leaves this column at 0 whenever it writes: a session still open at the upgrade goes on running it
+        con.execute("begin immediate")
+        if not con.execute(whole).fetchone():
+            con.execute("alter table files add column whole integer default 0")
+        con.execute("commit")
     return con
 
 
-def _fresh() -> dict:
-    return {"seen": set(), "agents": set(), "commits": set()}
+def _fresh(told: set | None = None) -> dict:
+    return {"seen": set(), "agents": set(), "commits": set(), "told": set() if told is None else told}
+
+
+def _notice(row: dict) -> str:
+    """The notification of a background agent or command in this row, "" when it holds none. One that arrives while a turn
+    runs is stored as a queued command, not as a user row: on one machine 346 of 564 reports of two weeks."""
+    att = row.get("attachment")
+    if row.get("type") == "attachment" and isinstance(att, dict) and att.get("type") == "queued_command" \
+            and att.get("commandMode") == "task-notification":
+        row = {"message": {"content": att.get("prompt")}}
+    elif row.get("type") != "user":
+        return ""
+    try:
+        text = "\n".join(common.texts(row)).lstrip()
+    except (AttributeError, TypeError):  # a row of an unexpected shape
+        return ""
+    return text if text.startswith("<task-notification>") else ""
 
 
 def _docs(row: dict, state: dict) -> list:
@@ -107,11 +138,17 @@ def _docs(row: dict, state: dict) -> list:
     said = common.user_text(row)
     if said:
         return [("prompt" if common.scripted(row) else "user", said)]
-    if row.get("type") == "user":
-        joined = "\n".join(common.texts(row)).lstrip()
-        if joined.startswith("<task-notification>"):
-            m = re.search(r"<result>(.*?)</result>", joined, re.S)
-            return [("report", m.group(1))] if m else []
+    notice = _notice(row)
+    if notice:
+        m = re.search(r"<result>(.*?)</result>", notice, re.S)
+        # a report can stand in both forms, and goes in once. Known by its text too, not by its task alone: 267 of 1,939
+        # tasks reported more than once, a short "still waiting" first and the findings later
+        task = re.search(r"<task-id>(.*?)</task-id>", notice)
+        key = _key("task", m.group(1), task.group(1) if task else "") if m else ""
+        if not m or key in state["told"]:
+            return []
+        state["told"].add(key)
+        return [("report", m.group(1))]
     out = []
     for b in common.blocks(row):
         if b.get("type") == "text" and row.get("type") == "assistant" and len(b.get("text", "")) >= 80:
@@ -150,9 +187,9 @@ def _chunks(text: str) -> list:
     return out
 
 
-def _rows(path: Path, offset: int, line_no: int):
+def _rows(path: Path, offset: int, line_no: int, having: bytes = b""):
     """(line number, offset after it, row or None) for each whole line from offset on; a half-written last line
-    waits for the next run."""
+    waits for the next run. Only a line with `having` in it is parsed."""
     with open(path, "rb") as f:
         f.seek(offset)
         for raw in iter(f.readline, b""):
@@ -161,7 +198,7 @@ def _rows(path: Path, offset: int, line_no: int):
             offset += len(raw)
             line_no += 1
             row = None
-            if len(raw) <= MAX_LINE:
+            if len(raw) <= MAX_LINE and having in raw:
                 try:
                     row = json.loads(raw)
                 except ValueError:
@@ -170,7 +207,7 @@ def _rows(path: Path, offset: int, line_no: int):
 
 
 def _key(kind: str, text: str, at: str) -> str:
-    return hashlib.sha1(f"{kind}\0{'' if kind == 'prompt' else at}\0{text}".encode("utf-8")).hexdigest()[:20]
+    return hashlib.sha1(f"{kind}\0{'' if kind == 'prompt' else at}\0{text}".encode("utf-8", "replace")).hexdigest()[:20]
 
 
 def _first(con: sqlite3.Connection, kind: str, text: str, at: str) -> bool:
@@ -180,40 +217,84 @@ def _first(con: sqlite3.Connection, kind: str, text: str, at: str) -> bool:
     return con.execute("insert or ignore into seen (hash) values (?)", (_key(kind, text, at),)).rowcount == 1
 
 
+def _told(con: sqlite3.Connection, session: str) -> set:
+    """The background reports this session's part of the index holds (kept in `seen` under the session's name)."""
+    return {h[len(session) + 1:] for h, in con.execute("select hash from seen where hash >= ? and hash < ?",
+                                                       (f"{session}:", f"{session};"))}
+
+
+def _parts(con: sqlite3.Connection, path: Path, line_no: int, row: dict, state: dict) -> list:
+    """What one row adds to the index: its texts in parts, without keys, each only the first time it is seen."""
+    at = _clean(str(row.get("timestamp", ""))[:16])
+    try:
+        found = _docs(row, state)
+    except Exception:  # a row of an unexpected shape must not stop the index
+        return []
+    return [(fold(part), part, kind, path.stem, at, f"{path.stem}:{line_no}") for kind, text in found
+            for part in _chunks(_clean(text.strip())) if part.strip() and _first(con, kind, part, at)]
+
+
+def _add(con: sqlite3.Connection, path: Path, docs: list, told: set) -> None:
+    con.executemany("insert into docs (norm, text, kind, session, at, ref) values (?, ?, ?, ?, ?, ?)", docs)
+    con.executemany("insert or ignore into seen (hash) values (?)", [(f"{path.stem}:{key}",) for key in told])
+
+
+def _catch_up(con: sqlite3.Connection, path: Path) -> int:
+    """For a transcript an older version indexed: the background reports left out then, from the rows indexed so far."""
+    got = con.execute("select offset from files where path = ? and not whole", (str(path),)).fetchone()
+    if not got:
+        return 0
+    notices = []
+    try:
+        for line_no, offset, row in _rows(path, 0, 0, b"<task-notification>"):
+            if offset > got[0]:
+                break
+            if row and _notice(row):
+                notices.append((line_no, row))
+    except FileNotFoundError:  # Claude Code deletes old transcripts; what the index has of this one stays
+        pass
+    con.execute("begin immediate")
+    try:
+        state, docs = _fresh(_told(con, path.stem)), []
+        for line_no, row in sorted(notices, key=lambda x: x[1].get("type") != "user"):  # the form it has already first
+            docs += _parts(con, path, line_no, row, state)
+        _add(con, path, docs, state["told"])
+        con.execute("update files set whole = 1 where path = ? and offset = ?", (str(path), got[0]))  # or grown meanwhile
+        con.execute("commit")
+        return len(docs)
+    except BaseException:
+        con.execute("rollback")
+        raise
+
+
 def _index_file(con: sqlite3.Connection, path: Path) -> int:
     """Index the rows appended since the last run; rows already indexed are never read again."""
+    late = _catch_up(con, path)  # before the new rows: they can repeat, in the other form, a report it already has
     con.execute("begin immediate")  # one writer at a time: two searches at once must not index a row twice
     try:
         size = path.stat().st_size
-        got = con.execute("select offset, line from files where path = ?", (str(path),)).fetchone()
-        offset, line_no = got or (0, 0)
+        got = con.execute("select offset, line, whole from files where path = ?", (str(path),)).fetchone()
+        offset, line_no, whole = got or (0, 0, 1)
         if offset > size:  # the file was rewritten: index it again from the start
             gone = con.execute("select kind, text, at from docs where session = ?", (path.stem,)).fetchall()
             con.executemany("delete from seen where hash = ?", [(_key(k, t, a),) for k, t, a in gone])
             con.execute("delete from docs where session = ?", (path.stem,))
-            offset, line_no = 0, 0
-        state, docs, boundary = _fresh(), [], ""
+            con.execute("delete from seen where hash >= ? and hash < ?", (f"{path.stem}:", f"{path.stem};"))
+            offset, line_no, whole = 0, 0, 1
+        state, docs, boundary = _fresh(_told(con, path.stem)), [], ""
         for line_no, offset, row in _rows(path, offset, line_no):
             if row is None:
                 continue
-            at = str(row.get("timestamp", ""))[:16]
             if row.get("subtype") == "compact_boundary":
-                boundary = at
-            try:
-                found = _docs(row, state)
-            except Exception:  # a row of an unexpected shape must not stop the index
-                continue
-            for kind, text in found:
-                for part in _chunks(keys.mask(text.strip())):
-                    if part.strip() and _first(con, kind, part, at):
-                        docs.append((fold(part), part, kind, path.stem, at, f"{path.stem}:{line_no}"))
-        con.executemany("insert into docs (norm, text, kind, session, at, ref) values (?, ?, ?, ?, ?, ?)", docs)
+                boundary = _clean(str(row.get("timestamp", ""))[:16])
+            docs += _parts(con, path, line_no, row, state)
+        _add(con, path, docs, state["told"])
         if boundary:  # where this session's last compaction is, so a search from it can skip what is in context
             con.execute("insert or replace into meta (key, value) values (?, ?)", (f"boundary:{path.stem}", boundary))
-        con.execute("insert or replace into files (path, offset, line, size) values (?, ?, ?, ?)",
-                    (str(path), offset, line_no, size))
+        con.execute("insert or replace into files (path, offset, line, size, whole) values (?, ?, ?, ?, ?)",
+                    (str(path), offset, line_no, size, whole))
         con.execute("commit")
-        return len(docs)
+        return late + len(docs)
     except BaseException:
         con.execute("rollback")
         raise
@@ -228,7 +309,7 @@ def _index_memory(con: sqlite3.Connection) -> int:
     docs = []
     for p in files:
         at = datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M")
-        for part in _chunks(keys.mask(p.read_text(encoding="utf-8", errors="replace"))):
+        for part in _chunks(_clean(p.read_text(encoding="utf-8", errors="replace"))):
             docs.append((fold(f"{p.stem}\n{part}"), part, "memory", "", at, f"memory:{p.parent.parent.name}/{p.stem}"))
     con.execute("begin immediate")
     con.execute("delete from docs where kind = 'memory'")
@@ -246,9 +327,9 @@ def _mtime(p: Path) -> float:
 
 
 def update(budget: float | None = None, clock=time.time) -> dict:
-    """Index what was appended since the last run, newest sessions first. With a budget in seconds, the files left
-    when it runs out wait for the next run."""
-    t, con, n, files, left = clock(), connect(), 0, 0, 0
+    """Index what was appended since the last run, newest sessions first; then read again what an older version left
+    incomplete. With a budget in seconds, the files left when it runs out wait for the next run."""
+    t, con, n, files, left = clock(), connect(), 0, 0, set()
     try:
         known = dict(con.execute("select path, size from files").fetchall())
         for path in sorted(common.PROJECTS.glob("*/*.jsonl"), key=_mtime, reverse=True):
@@ -256,16 +337,24 @@ def update(budget: float | None = None, clock=time.time) -> dict:
                 if known.get(str(path)) == path.stat().st_size:
                     continue
                 if budget is not None and clock() - t > budget:
-                    left += 1
+                    left.add(str(path))
                     continue
                 n += _index_file(con, path)
                 files += 1
             except OSError:  # deleted or locked meanwhile; the next run takes it
                 continue
+        for path in sorted((Path(p) for p, in con.execute("select path from files where not whole")), key=_mtime, reverse=True):
+            if budget is not None and clock() - t > min(budget, CATCH_UP_S):
+                left.add(str(path))
+                continue
+            try:
+                n += _catch_up(con, path)
+            except OSError:
+                continue
         memory = _index_memory(con)
     finally:
         con.close()
-    return {"new_docs": n, "files": files, "pending_files": left, "memory_files": memory,
+    return {"new_docs": n, "files": files, "pending_files": len(left), "memory_files": memory,
             "seconds": round(clock() - t, 1)}
 
 
@@ -377,7 +466,7 @@ def search(query: str, k: int = 8, kinds: str = "", since: str = "", session: st
     seen, best = set(), []
     for h in ranked:
         hit_keys = {h["text"].split()[0] if h["kind"] == "commit" else h["ref"]}
-        if h["session"] and not repeats:
+        if h["session"] and h["kind"] != "report" and not repeats:  # agents end together: 246 of 613 reports share a minute
             hit_keys.add((h["session"], h["at"], h["kind"]))  # one minute of one session often says a thing twice
         if hit_keys & seen:
             continue
@@ -458,7 +547,7 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
         project, _, name = ref[7:].rpartition("/")
         p = common.PROJECTS / project / "memory" / f"{name}.md"
         ok = NAME.fullmatch(project) and NAME.fullmatch(name) and ".." not in ref and p.is_file()
-        return _part(keys.mask(p.read_text(encoding="utf-8", errors="replace")), words, 8000) if ok else lab["missing"]
+        return _part(_clean(p.read_text(encoding="utf-8", errors="replace")), words, 8000) if ok else lab["missing"]
     session, _, line = ref.rpartition(":")
     ok = re.fullmatch(r"[0-9A-Za-z-]+", session) and line.isdigit()
     paths = sorted(common.PROJECTS.glob(f"*/{session}*.jsonl")) if ok else []
@@ -484,7 +573,7 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
                 continue
             when, near, lines = common.local(str(row.get("timestamp", ""))), abs(n - want) <= 6, []
             # masked before it is cut: half a key matches no pattern
-            cut = (lambda t: _part(keys.mask(t), words)) if n == want else (lambda t: keys.mask(t).strip()[:1200])
+            cut = (lambda t: _part(_clean(t), words)) if n == want else (lambda t: _clean(t).strip()[:1200])
             said = common.user_text(row)
             if said:
                 lines.append(f"[{lab['prompt'] if common.scripted(row) else lab['user']} {when}] {cut(said)}")
@@ -493,9 +582,9 @@ def show(ref: str, around: int = 40, budget: int = 9000, lang: str = "en", words
                 if b.get("type") == "text" and row.get("type") == "assistant" and b.get("text", "").strip():
                     lines.append(f"[{lab['assistant']} {when}] {cut(b['text'])}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Bash", "PowerShell"):
-                    lines.append(f"[{lab['command']}] {keys.mask(str(inp.get('description') or inp.get('command') or ''))[:160]}")
+                    lines.append(f"[{lab['command']}] {_clean(str(inp.get('description') or inp.get('command') or ''))[:160]}")
                 elif near and b.get("type") == "tool_use" and b.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    lines.append(f"[{lab['file']}] {keys.mask(str(inp.get('file_path') or inp.get('notebook_path', '')))}")
+                    lines.append(f"[{lab['file']}] {_clean(str(inp.get('file_path') or inp.get('notebook_path', '')))}")
             if n == want and not lines:
                 found = [("report", common.result_text(b)) for b in common.blocks(row) if b.get("type") == "tool_result"
                          and b.get("tool_use_id") in agents] or _docs(row, _fresh())  # an agent's report, by its call

@@ -1,5 +1,5 @@
 """COL's record from its own logs: what the claim check flagged and blocked, how the predictions turned out, and what
-the key scan stopped. Local files only; no model is asked."""
+the key scan stopped or could not scan. Local files only; no model is asked."""
 from __future__ import annotations
 
 from collections import Counter
@@ -19,11 +19,12 @@ def report(days: float = 30, lang: str = "") -> str:
     recent = lambda rows: [r for r in rows if str(r.get("at", "")) >= since]  # noqa: E731
     checks, outcomes, gates = recent(common.read_log("checks")), recent(common.read_log("outcomes")), recent(
         common.read_log("gate"))
-    secrets = recent([r for r in common.read_log("secrets") if r.get("found")])
+    scans = recent(common.read_log("secrets"))
+    secrets, unscanned = [r for r in scans if r.get("found")], [r for r in scans if r.get("unscanned")]
     ledger = recent(predict.rows())
     asked = inquiry.summary(recent(common.read_log("inquiry")))
     out = [t(lang, "r_head", days=_days(days)), ""]
-    if not (checks or ledger or gates or secrets or any(asked.values())):
+    if not (checks or ledger or gates or secrets or unscanned or any(asked.values())):
         return "\n".join([*out, t(lang, "r_empty", days=_days(days)), "", t(lang, "r_data", path=common.DATA)])
     if checks:
         flagged = [r for r in checks if r.get("problems")]
@@ -68,6 +69,9 @@ def report(days: float = 30, lang: str = "") -> str:
         kinds = Counter(f.get("kind") for r in secrets for f in r.get("found", []))
         named = ", ".join(f"{name(lang, 'kinds', k)} {n}" for k, n in kinds.most_common())
         out.append(t(lang, "r_secrets", n=len(secrets), kinds=named))
+    if unscanned:
+        out.append(t(lang, "r_unscanned", n=len(unscanned)))
+    if secrets or unscanned:
         out.append("")
     if any(asked.values()):
         out.append(t(lang, "r_inquiry", nudges=asked["nudges"], passed=asked["passed"], edits=asked["edits"]))

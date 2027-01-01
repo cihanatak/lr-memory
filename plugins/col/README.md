@@ -37,6 +37,7 @@ The rest needs no model:
 4. **A key scan before every commit and push.**
    - A commit is judged on what it will record. That covers the staged diff, the changes `-a` picks up, and the files that a `git add` earlier in the same command is about to stage.
    - A push is judged on the commits that no remote has yet.
+   - The repository is read from the command: a folder held in a variable, a loop over folders, `bash -c "…"` and PowerShell are followed. When the repository or the files still cannot be told, the command runs without that part of the scan and COL logs it.
    - A hit stops the command. COL names the file, the line, the kind of key and a fingerprint, but never shows the key itself.
 5. **A question when a fix does not hold.** Sometimes a test run, a build or a type check fails, a file is edited, and the check fails again the same way. Then the edit changed nothing the check sees, and the next guess is usually built on the same wrong idea. At that moment COL asks Claude, once for that check, for two explanations that both fit. One of them must put the cause outside the edited code: a stale copy or cache, the environment or a config file, another definition or file being run, or a wrong test. Claude is also asked for one cheap command that tells the two apart. A check that still fails after two edits gets the same question. A test that is skipped or loosened while its check fails gets a one-line note.
 
@@ -89,7 +90,7 @@ A `Hypothesis [key]: …` names one rival explanation under test. A hypothesis w
 **The report:** ask "COL report" or run `/col:report`. It shows the last 30 days:
 - how many finished turns the claim check read, flagged and blocked, and which answers to a block admitted or disputed it (a cue, not a hit rate);
 - how the predictions did: how many held or missed, which way the misses went, and which ones still wait for a result;
-- what the key scan stopped.
+- what the key scan stopped, and how many commits or pushes it could not scan in full.
 
 ## What COL checks, exactly
 

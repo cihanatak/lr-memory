@@ -1,4 +1,5 @@
 """The search index over past sessions: what goes in, what a search finds, what show prints."""
+import json
 import os
 import sqlite3
 import subprocess
@@ -102,7 +103,7 @@ def test_only_new_rows_are_indexed_and_a_half_written_line_waits(transcript):
     write(transcript, rows[:2])
     assert archive.update()["new_docs"] == 2
     assert archive.update()["files"] == 0  # nothing changed, nothing read
-    half = __import__("json").dumps(rows[8], ensure_ascii=False)
+    half = json.dumps(rows[8], ensure_ascii=False)
     write(transcript, rows[2:4], mode="a", tail=half[:20])
     assert archive.update()["new_docs"] == 2  # the step and the commit; the half line waits
     with open(transcript, "a", encoding="utf-8", newline="\n") as f:
@@ -246,6 +247,191 @@ def test_no_cut_shows_half_a_key_and_no_other_tools_output_is_called_a_report(tr
             assert "Q7Q7Q7" not in shown and "QUJDQUJD" not in shown, (n, words)
     assert "hunter2" not in archive.show(f"{SID[:8]}:14")
     assert "The report goes on." in archive.show(f"{SID[:8]}:15")
+
+
+def _notification(task, result, form, minute, blocks=False):
+    """A background agent's report as Claude Code stores it: a user row, or, when a turn was running, a queued command."""
+    text = (f"<task-notification>\n<task-id>{task}</task-id>\n<status>completed</status>\n<result>{result}</result>\n"
+            "</task-notification>")
+    body = [{"type": "text", "text": text}] if blocks else text
+    at = f"2026-12-20T10:{minute:02d}"
+    if form == "user":
+        return row("user", body, at, origin={"kind": "task-notification"})
+    return {"type": "attachment", "timestamp": f"{at}:00.000Z",
+            "attachment": {"type": "queued_command", "commandMode": "task-notification", "prompt": body}}
+
+
+def _reports():
+    return [t for _, t in _docs("report")]
+
+
+def _indexed_by_0_4_0(monkeypatch, upgraded=False):
+    """The index as the version before this one leaves it: no report out of a queued command, and no word of that in
+    `files`. upgraded: the new version has been here already, and a session still open goes on running the old one."""
+    real = archive._notice
+    with monkeypatch.context() as m:
+        m.setattr(archive, "_notice", lambda r: real(r) if r.get("type") == "user" else "")
+        m.setattr(archive, "_catch_up", lambda con, path: 0)
+        archive.update()
+    con = sqlite3.connect(common.DATA / "index.db", isolation_level=None)
+    if upgraded:  # its own statement, as 0.4.0 has it
+        con.executemany("insert or replace into files (path, offset, line, size) values (?, ?, ?, ?)",
+                        con.execute("select path, offset, line, size from files").fetchall())
+    else:
+        con.execute("create table f as select path, offset, line, size from files")
+        con.execute("drop table files")
+        con.execute("create table files (path text primary key, offset integer, line integer, size integer)")
+        con.execute("insert into files select * from f")
+        con.execute("delete from seen where hash like '%:%'")
+    con.close()
+
+
+def test_a_report_that_arrives_while_a_turn_runs_is_found(transcript):
+    write(transcript, [
+        _notification("a1", f"Audit: the pickaxe scan is slow. {FAKE_KEY}", "queued", 1),
+        _notification("a2", "Sent as text blocks: the holder is ready.", "queued", 2, blocks=True),
+        _notification("a3", "Between two turns: nothing to add.", "user", 3),
+        {"type": "attachment", "timestamp": "2026-12-20T10:04:00.000Z", "attachment": {  # a command: no result
+            "type": "queued_command", "commandMode": "task-notification",
+            "prompt": "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>"}},
+        {"type": "attachment", "timestamp": "2026-12-20T10:05:00.000Z", "attachment": {  # the user's own words
+            "type": "queued_command", "commandMode": "prompt",
+            "prompt": "<task-notification><result>quoted by hand</result></task-notification>"}},
+        *({"type": "attachment", "timestamp": "2026-12-20T10:06:00.000Z", "attachment": x} for x in (
+            None, [], {"type": "queued_command", "commandMode": "task-notification"},
+            {"type": "queued_command", "commandMode": "task-notification", "prompt": [{"type": "text", "text": None}, 3]}))])
+    archive.update()
+    assert _reports() == [f"Audit: the pickaxe scan is slow. {keys.MARK}", "Sent as text blocks: the holder is ready.",
+                          "Between two turns: nothing to add."]
+    hit = archive.search("pickaxe")[0]
+    assert hit["kind"] == "report" and hit["ref"] == f"{SID}:1"
+    shown = archive.show(hit["ref"])
+    assert f">> [report {common.local('2026-12-20T10:01')}] Audit" in shown and FAKE_KEY not in shown
+
+
+def test_a_report_goes_in_once_per_task_and_text(transcript):
+    """Claude Code stores some reports in both forms, and a task can report twice: "still waiting", then the findings."""
+    write(transcript, [_notification("a1", "Waiting, the measurement runs.", "queued", 1)])
+    archive.update()
+    write(transcript, [_notification("a1", "Waiting, the measurement runs.", "user", 9),  # the other form, a later run
+                       _notification("a1", "Done: three findings.", "queued", 20),
+                       _notification("a1", "Done: three findings.", "user", 21),
+                       _notification("a2", "Done: three findings.", "user", 22)], mode="a")  # another task, the same words
+    archive.update()
+    assert _reports() == ["Waiting, the measurement runs.", "Done: three findings.", "Done: three findings."]
+    con = archive.connect()  # each from the row it first came in
+    assert [r for r, in con.execute("select ref from docs order by rowid")] == [f"{SID}:{n}" for n in (1, 3, 5)]
+    con.close()
+
+
+def test_a_rewritten_transcript_gets_its_reports_back(transcript):
+    rows = [_notification("a1", "First report.", "queued", 1), _notification("a2", "Second report.", "queued", 2)]
+    write(transcript, rows)
+    archive.update()
+    write(transcript, rows[:1])
+    archive.update()
+    assert _reports() == ["First report."]
+
+
+def test_reports_of_one_minute_are_all_shown(transcript):
+    """Agents started together end together: 246 of 613 reports shared their minute with another, and a search showed the
+    best of them only."""
+    write(transcript, [_notification(f"a{i}", f"Reader {i}: the holder lock was checked.", "queued", 1) for i in range(3)])
+    archive.update()
+    assert len(archive.search("holder lock")) == 3
+
+
+def test_an_index_of_an_older_version_gets_its_missing_reports_once(transcript, monkeypatch):
+    write(transcript, [_notification("a1", "Done: three findings.", "queued", 1),
+                       _notification("a1", "Done: three findings.", "user", 5),
+                       _notification("a2", "The report nobody could find.", "queued", 6)])
+    _indexed_by_0_4_0(monkeypatch)
+    assert _reports() == ["Done: three findings."]
+    write(transcript, [_notification("a1", "Done: three findings.", "queued", 7),  # new rows, one of them a repeat
+                       _notification("a3", "A new report.", "queued", 8)], mode="a")
+    first, second = archive.update(), archive.update()
+    assert (first["new_docs"], first["pending_files"], second["new_docs"]) == (2, 0, 0)
+    assert _reports() == ["Done: three findings.", "The report nobody could find.", "A new report."]
+    assert archive.search("nobody find")[0]["ref"] == f"{SID}:3"
+    monkeypatch.setattr(archive, "_rows", None)  # all of it is in: no transcript is opened again
+    assert archive.update()["files"] == 0
+
+
+def test_a_session_that_still_runs_the_older_version_loses_no_report(transcript, monkeypatch):
+    """Sessions open at the upgrade go on with the version they started with, and share the index."""
+    write(transcript, [_notification("a1", "The first report.", "queued", 1)])
+    archive.update()
+    write(transcript, [_notification("a2", "Came in under the old version.", "queued", 2),
+                       _notification("a1", "The first report.", "user", 3)], mode="a")
+    _indexed_by_0_4_0(monkeypatch, upgraded=True)
+    assert "Came in under the old version." not in _reports()
+    write(transcript, [_notification("a3", "The third report.", "queued", 4)], mode="a")
+    archive.update()
+    assert sorted(set(_reports())) == ["Came in under the old version.", "The first report.", "The third report."]
+    assert _reports().count("Came in under the old version.") == 1 and archive.update()["new_docs"] == 0
+    write(transcript, [_notification("a4", "In between two steps.", "queued", 5)], mode="a")
+    _indexed_by_0_4_0(monkeypatch, upgraded=True)
+    write(transcript, [_notification("a5", "The last report.", "queued", 6)], mode="a")
+    with monkeypatch.context() as m:
+        m.setattr(archive, "_catch_up", lambda con, path: 0)  # the old version wrote just after this one had looked
+        archive.update()
+    archive.update()
+    assert _reports().count("In between two steps.") == 1
+
+
+def test_a_search_catches_up_bit_by_bit_and_says_what_is_left(stores, monkeypatch):
+    """Reading every old transcript again takes a minute on a long history, so a search does only a few seconds of it."""
+    for i in range(6):
+        p = stores / "proj" / f"old{i}.jsonl"
+        write(p, [_notification("a", f"Missing report{i} zebra.", "queued", i), row("user", "zebra crossing", origin={"kind": "human"})])
+        os.utime(p, (1_000_000 + i * 100, 1_000_000 + i * 100))
+    _indexed_by_0_4_0(monkeypatch)
+    assert _reports() == []
+    clock = iter(range(0, 1000, 2))  # two seconds pass between two looks at the clock
+    stats = archive.update(budget=archive.BUDGET_S, clock=lambda: next(clock))
+    assert (stats["files"], stats["new_docs"], stats["pending_files"]) == (0, 2, 4)
+    assert _reports() == ["Missing report5 zebra.", "Missing report4 zebra."]  # the newest sessions first
+    with monkeypatch.context() as m:
+        m.setattr(archive, "CATCH_UP_S", -1.0)
+        assert "4 older session files are not fully in it yet" in archive.report("zebra crossing")
+        assert "eski 4 oturum dosyası henüz tam olarak içinde değil" in archive.report("ve bir için değil zebra")
+    (stores / "proj" / "old0.jsonl").unlink()  # Claude Code deletes old transcripts: that one is done with
+    assert archive.update()["new_docs"] == 3 and len(_reports()) == 5
+    con = archive.connect()
+    assert con.execute("select count(*) from files where not whole").fetchone() == (0,)
+    con.close()
+    assert "older session files" not in archive.report("zebra crossing")
+
+
+def test_a_transcript_that_cannot_be_read_now_is_caught_up_later(transcript, monkeypatch):
+    write(transcript, [_notification("a1", "The report nobody could find.", "queued", 1)])
+    _indexed_by_0_4_0(monkeypatch)
+
+    def locked(*args):
+        raise PermissionError("in use")
+
+    with monkeypatch.context() as m:
+        m.setattr(archive, "_rows", locked)
+        assert archive.update()["new_docs"] == 0
+    assert archive.update()["new_docs"] == 1
+
+
+def test_half_an_emoji_does_not_stop_the_index(transcript, monkeypatch):
+    """A text cut inside an emoji: SQLite refuses it, and one such row stopped every later update and every search."""
+    rows = [_notification("a1", "The report was cut \ud83d", "queued", 1),
+            row("user", "half a symbol \ud83d stays", "2026-12-20T10:02", origin={"kind": "human"}),
+            {**row("user", "a time nobody can read", origin={"kind": "human"}), "timestamp": "2026-\ud83d"},
+            {"type": "system", "subtype": "compact_boundary", "timestamp": "\ud83d"},
+            row("user", "the message after it", "2026-12-20T10:03", origin={"kind": "human"})]
+    transcript.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    archive.update()
+    assert _reports() == ["The report was cut ?"]
+    assert [t for _, t in _docs("user")] == ["half a symbol ? stays", "a time nobody can read", "the message after it"]
+    assert "half a symbol ? stays" in archive.show(f"{SID}:2") and "was cut ?" in archive.show(f"{SID}:1")
+    _indexed_by_0_4_0(monkeypatch)
+    archive.connect().execute("delete from docs where kind = 'report'")
+    archive.connect().execute("delete from seen")
+    assert archive.update()["new_docs"] == 1 and _reports() == ["The report was cut ?"]
 
 
 def test_the_command_line_searches_and_shows(transcript):
